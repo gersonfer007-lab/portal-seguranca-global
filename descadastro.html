@@ -81,62 +81,16 @@ button:disabled { opacity: .5; cursor: wait; }
   </div>
   <h1>Descadastro de e-mails</h1>
   <p class="sub">
-    Informe o endereço que deseja remover da lista. Você <b>não receberá mais nenhuma mensagem</b> nossa após a solicitação.
+    O portal não mantém uma newsletter nem exige cadastro para consulta. Por isso, não há uma lista de e-mails para descadastrar nesta página.
   </p>
-
-  <form id="form" action="https://formsubmit.co/contato@portalsegurancaglobal.com.br" method="POST" autocomplete="on">
-    <input type="hidden" name="_subject" value="Pedido de descadastro — Portal Segurança Global" />
-    <input type="hidden" name="_template" value="table" />
-    <input type="hidden" name="_captcha" value="false" />
-    <input type="hidden" name="_next" value="https://portalsegurancaglobal.com.br/descadastro.html?enviado=1" />
-    <input type="hidden" name="pedido" value="DESCADASTRO" />
-    <label for="email">Seu e-mail</label>
-    <input type="email" id="email" name="email" required placeholder="seu@email.com" />
-    <button type="submit" id="btn">Solicitar descadastro</button>
-  </form>
-
-  <div id="result" class="result"></div>
+  <p class="sub"><a href="privacidade.html">Leia a Política de Privacidade</a> para saber quais dados técnicos são usados pelas funções gratuitas.</p>
 
   <div class="foot">
     Portal Segurança Global · <a href="https://portalsegurancaglobal.com.br">portalsegurancaglobal.com.br</a>
-    <p class="note">Seu pedido é processado com privacidade. Nenhum dado da lista de contatos é exibido nesta página.</p>
+    <p class="note">Nenhum dado pessoal é solicitado nesta página.</p>
   </div>
 </main>
 
-<script>
-(function () {
-  var form = document.getElementById('form');
-  var input = document.getElementById('email');
-  var btn = document.getElementById('btn');
-  var result = document.getElementById('result');
 
-  // preenche automaticamente quando o link do e-mail traz ?email=...
-  try {
-    var q = new URLSearchParams(location.search).get('email');
-    if (q && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q)) input.value = q;
-  } catch (e) {}
-
-  if (new URLSearchParams(location.search).get('enviado') === '1') {
-    form.style.display = 'none';
-    result.className = 'result ok';
-    result.innerHTML = '<b>Pedido recebido!</b><br>O pedido de descadastro foi encaminhado. O endereço será removido da nossa lista em até 48 horas úteis.';
-  }
-
-  form.addEventListener('submit', function (event) {
-    var email = input.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      event.preventDefault();
-      result.className = 'result err';
-      result.innerHTML = '<b>E-mail inválido.</b> Verifique o endereço e tente novamente.';
-      return;
-    }
-
-    // O envio segue pelo POST HTML nativo para o FormSubmit.
-    // Assim não depende de fetch/CORS e o FormSubmit redireciona para _next.
-    btn.disabled = true;
-    btn.textContent = 'Enviando…';
-  });
-})();
-</script>
 </body>
 </html>

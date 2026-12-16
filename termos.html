@@ -15,8 +15,9 @@
     p{margin-bottom:1rem}
     ul{margin:0 0 1rem 1.5rem}
     li{margin-bottom:.5rem}
-    .back{display:inline-block;margin-top:2rem;color:var(--accent);text-decoration:none;font-weight:600}
-    .back:hover{text-decoration:underline}
+    .footer{margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--border);text-align:center;color:var(--muted);font-size:.9rem}
+    .footer a{color:var(--accent);text-decoration:none;font-weight:600}
+    .footer a:hover{text-decoration:underline}
   </style>
 </head>
 <body>
@@ -24,40 +25,53 @@
     <h1>Termos de Uso</h1>
     <p class="sub">Última atualização: 16 de dezembro de 2026</p>
 
-    <p>Bem-vindo ao Portal Segurança Global. Ao acessar e usar este site, você concorda com estes Termos de Uso. Se não concordar, por favor, não utilize os serviços.</p>
+    <p>Bem-vindo ao Portal Segurança Global. Ao acessar e usar este site, você concorda com estes Termos de Uso. Se não concordar, não utilize os serviços.</p>
 
     <h2>1. O que oferecemos</h2>
-    <p>O Portal Segurança Global reúne informações públicas sobre segurança, infraestrutura, notícias, mapas de ocorrências, consultas de CEP, dados de rodovias, navegação e dispositivos de segurança. Os dados são obtidos de fontes abertas e agregados para facilitar a consulta.</p>
+    <p>O portal reúne consultas públicas de endereço e CEP, geocodificação, mapas, inventário de recursos urbanos, rotas, notícias de fontes externas, Caminhada Segura e relatórios informativos em PDF com verificação pública de protocolo. Não oferecemos consulta de antecedentes, CPF, ocorrências policiais por endereço nem monitoramento de pessoas sem consentimento.</p>
 
-    <h2>2. Conta e cadastro</h2>
-    <p>Parte dos serviços pode exigir cadastro gratuito. Você é responsável por manter seus dados de login em segurança. Não compartilhe sua senha com terceiros.</p>
+    <h2>2. Acesso gratuito e sem login obrigatório</h2>
+    <p>As consultas, os mapas, as notícias, a geração do PDF e a verificação de protocolo são gratuitos e não exigem conta, login, senha, assinatura ou pagamento. Não há cobrança para acessar o resultado completo disponível nem para baixar o relatório.</p>
+    <p>A consulta é sobre locais, não sobre pessoas. Não informe CPF, senhas ou outros dados pessoais desnecessários nos campos de endereço.</p>
 
-    <h2>3. Acesso gratuito</h2>
-    <p>Por enquanto, as consultas e os recursos do portal estão disponíveis gratuitamente. Para fazer consultas completas, é necessário entrar ou criar uma conta gratuita.</p>
-    <p>A conta é pessoal e intransferível. Mantenha seus dados de acesso em segurança.</p>
+    <h2>3. Geocodificação, mapas e índice de contexto urbano</h2>
+    <p>O endereço ou CEP informado é enviado ao servidor do portal e geocodificado pelo OpenStreetMap/Nominatim. Quando a pesquisa contém um CEP, o ViaCEP também pode ser consultado para reconhecer o endereço antes da geocodificação. Ao escolher um ponto no mapa, suas coordenadas são enviadas para geocodificação reversa. Os mapas usam blocos do OpenStreetMap; o inventário do entorno utiliza dados colaborativos obtidos pela Overpass API ou pela API do OpenStreetMap, e as rotas e estimativas usam OSRM/OpenStreetMap.</p>
+    <p>O Índice de Contexto Urbano, quando há dados suficientes, varia de 0 a 100 e representa a presença de serviços, comércio, mobilidade e equipamentos de segurança e emergência mapeados no entorno. Ele não mede criminalidade, não é estatística oficial e não garante segurança. A cobertura colaborativa pode estar incompleta ou desatualizada; ausência de registros pode resultar em “sem dado”, e não significa ausência de serviços ou de riscos.</p>
 
-    <h2>4. Cobranças anteriores</h2>
-    <p>O portal não oferece novas assinaturas ou consultas pagas durante o período gratuito. Dúvidas sobre transações anteriores podem ser enviadas ao contato informado abaixo.</p>
+    <h2>4. Notícias e conteúdo externo</h2>
+    <p>As manchetes são obtidas de feeds públicos, principalmente do Google Notícias, com título, fonte, data e link para a publicação original. Se a busca temática falhar, poderão aparecer notícias gerais claramente identificadas como alternativa. O portal não é o autor dessas publicações e não garante sua disponibilidade, atualidade ou conteúdo.</p>
 
-    <h2>5. Uso permitido</h2>
+    <h2>5. Relatórios e protocolos</h2>
+    <p>Ao gerar o PDF, o servidor registra o protocolo, a data e hora de emissão, o endereço reconhecido, cidade, estado, país e o índice apresentado na consulta. O QR Code e o endereço de verificação permitem consultar publicamente esses mesmos dados, sem login. Confira se o protocolo, a emissão, o endereço, a localidade e o índice exibidos correspondem ao documento.</p>
+    <p>Um protocolo válido confirma a existência de um registro de emissão no portal; não certifica a criminalidade ou a segurança do local e não transforma o relatório em certidão oficial. Protocolos não encontrados não devem ser tratados como válidos. Falhas temporárias de consulta são informadas separadamente e não comprovam adulteração.</p>
+
+    <h2>6. Localização e sessões temporárias</h2>
+    <p>A localização do dispositivo só é solicitada após uma ação do usuário e depende da autorização do navegador. No GPS, o acompanhamento visual da posição ocorre na página aberta e não cria um histórico de trajeto no servidor. As coordenadas necessárias ao cálculo da rota podem permanecer em caches técnicos temporários.</p>
+    <p>Na Caminhada Segura, o compartilhamento exige consentimento. A sessão temporária fica na memória do servidor e contém o identificador, a posição atual mais recente, a data da atualização e a expiração; não guarda a sequência histórica das posições. Ela expira uma hora após a criação, mesmo se houver atualizações, e sua exclusão é solicitada ao encerrar a caminhada. Quem tiver o link poderá consultar a posição atual enquanto a sessão existir. Reinicializações do servidor também podem encerrar sessões.</p>
+
+    <h2>7. Uso permitido</h2>
     <p>Você se compromete a usar o portal para fins lícitos, não para:</p>
     <ul>
-      <li>Perseguir, intimidar ou violar a privacidade de pessoas;</li>
+      <li>Perseguir, intimidar, monitorar sem consentimento ou violar a privacidade de pessoas;</li>
       <li>Copiar ou minerar dados em massa sem autorização;</li>
       <li>Fingir ser representante de órgão público;</li>
       <li>Usar brasões ou logomarcas oficiais de forma criminosa ou enganosa.</li>
     </ul>
 
-    <h2>6. Limitação de responsabilidade</h2>
-    <p>As informações são fornecidas "como estão", com base em fontes públicas. Não nos responsabilizamos por decisões tomadas exclusivamente com base nos dados do portal. Em caso de emergência, ligue para a polícia (190) ou bombeiros (193).</p>
+    <h2>8. Limitação de responsabilidade</h2>
+    <p>As informações são fornecidas “como estão”, com base em fontes públicas e colaborativas. Rotas, distâncias, tempos, endereços, pontos de interesse e notícias podem mudar ou estar indisponíveis. Não tome decisões de emergência ou segurança exclusivamente com base no portal. No Brasil, os números de emergência incluem polícia (190), SAMU (192) e bombeiros (193).</p>
 
-    <h2>7. Alterações nos termos</h2>
-    <p>Estes termos podem ser atualizados a qualquer momento. Mudanças significativas serão comunicadas por e-mail ou aviso no site.</p>
+    <h2>9. Alterações nos termos</h2>
+    <p>Estes termos podem ser atualizados. A versão vigente e sua data de atualização serão publicadas nesta página.</p>
 
-    <h2>8. Contato</h2>
-    <p>Dúvidas sobre estes termos: <a href="mailto:contato@portalsegurancaglobal.com.br" style="color:var(--accent)">contato@portalsegurancaglobal.com.br</a></p>
+    <h2>10. Privacidade</h2>
+    <p>Os detalhes sobre dados de consulta, caches, localização, protocolos e serviços externos estão na <a href="/privacidade.html">Política de Privacidade e LGPD</a>.</p>
 
-    <a href="/" class="back">← Voltar para o Portal</a>
+    <footer class="footer">
+      <a href="/privacidade.html">Privacidade / LGPD</a> ·
+      <a href="/termos.html" aria-current="page">Termos de Uso</a> ·
+      <a href="/index.html">Voltar à consulta</a>
+    </footer>
   </div>
 </body>
 </html>

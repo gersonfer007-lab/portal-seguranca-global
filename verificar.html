@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Verifica&ccedil;&atilde;o de Protocolo — Portal Seguran&ccedil;a Global</title>
 <meta name="robots" content="noindex">
-<link rel="icon" type="image/png" href="brasao-sh.png">
+<link rel="icon" type="image/png" href="/brasao-sh.png">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -45,86 +45,32 @@
     font-weight: 800; font-size: 13px; padding: 11px 26px; border-radius: 9px; text-decoration: none;
   }
   a.voltar:hover { filter: brightness(1.08); }
+  .legal { margin-top: 18px; font-size: 12px; color: #93a4c8; }
+  .legal a { color: #93c5fd; text-decoration: none; }
+  .legal a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
   <main class="card">
-    <img class="brasao" src="brasao-sh.png" alt="Bras&atilde;o do Portal Seguran&ccedil;a Global">
+    <img class="brasao" src="/brasao-sh.png" alt="Bras&atilde;o do Portal Seguran&ccedil;a Global">
     <div class="org">Portal Seguran&ccedil;a Global</div>
     <h1>Verifica&ccedil;&atilde;o de Relat&oacute;rio</h1>
-    <p class="sub">Confira a autenticidade de um relat&oacute;rio PDF pelo n&uacute;mero de protocolo</p>
+    <p class="sub">Consulta p&uacute;blica e gratuita, sem login, pelo n&uacute;mero de protocolo do relat&oacute;rio PDF</p>
     <div class="proto" id="proto">--</div>
     <div id="resultado"><div class="carregando"><div class="spin"></div>Consultando registros...</div></div>
-    <a class="voltar" href="/">Voltar ao portal</a>
+    <a class="voltar" href="/index.html">Voltar ao portal</a>
+    <footer class="legal">
+      <a href="/privacidade.html">Privacidade / LGPD</a>
+      <span aria-hidden="true"> · </span>
+      <a href="/termos.html">Termos de Uso</a>
+    </footer>
     <p class="nota">
-      A verifica&ccedil;&atilde;o confirma que o protocolo foi emitido pelo Portal Seguran&ccedil;a Global e mostra os dados
-      registrados no momento da emiss&atilde;o. Se o protocolo n&atilde;o aparecer aqui, o documento pode ser adulterado
-      ou muito antigo — entre em contato antes de confiar nele.
+      A verifica&ccedil;&atilde;o confirma que existe um registro de emiss&atilde;o para o protocolo. Compare a emiss&atilde;o, o endere&ccedil;o,
+      a localidade e o &iacute;ndice de contexto urbano com os dados do PDF. Protocolo n&atilde;o encontrado n&atilde;o deve ser tratado como
+      v&aacute;lido; falha de conex&atilde;o ou indisponibilidade do servi&ccedil;o n&atilde;o comprova adultera&ccedil;&atilde;o.
     </p>
   </main>
-<script>
-(function () {
-  var m = location.pathname.match(/\/verificar\/([^\/\?]+)/);
-  var proto = m ? decodeURIComponent(m[1]).trim().toUpperCase() : '';
-  document.getElementById('proto').textContent = proto || 'Protocolo n\u00e3o informado';
-  if (!/^PSG-\d{4}-[A-Z0-9]{4,12}$/.test(proto)) {
-    document.getElementById('resultado').innerHTML =
-      '<div class="status err"><div class="tit">&#10060; Protocolo inv&aacute;lido</div>' +
-      'O formato do protocolo n&atilde;o &eacute; reconhecido. Use o endere&ccedil;o completo impresso no relat&oacute;rio (ex.: portalsegurancaglobal.com.br/verificar/PSG-2026-XXXXXXXX).</div>';
-    return;
-  }
-  function showStatus(ok, titulo, texto, fields) {
-    var el = document.getElementById('resultado');
-    var box = document.createElement('div');
-    box.className = 'status ' + (ok ? 'ok' : 'err');
-    var head = document.createElement('div');
-    head.className = 'tit';
-    head.textContent = titulo;
-    box.appendChild(head);
-    (fields || []).forEach(function (field) {
-      if (!field || !field.value) return;
-      var row = document.createElement('div');
-      row.className = 'row';
-      var key = document.createElement('span');
-      key.className = 'k';
-      key.textContent = field.label;
-      var value = document.createElement('span');
-      value.className = 'v';
-      value.textContent = field.value;
-      row.appendChild(key);
-      row.appendChild(value);
-      box.appendChild(row);
-    });
-    if (texto) {
-      var msg = document.createElement('p');
-      msg.textContent = texto;
-      box.appendChild(msg);
-    }
-    el.replaceChildren(box);
-  }
-  fetch('/api/relatorios/' + encodeURIComponent(proto)).then(function (r) {
-    if (!r.ok) throw new Error('http_' + r.status);
-    return r.json();
-  }).then(function (j) {
-    if (j && j.valido) {
-      var dt = j.emissao ? new Date(j.emissao) : null;
-      var dtStr = (dt && !isNaN(dt.getTime()))
-        ? dt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (hor\u00e1rio de Bras\u00edlia)'
-        : (j.emissao || '--');
-      var local = [j.cidade, j.estado, j.pais].filter(Boolean).join(' · ');
-      showStatus(true, '✅ Protocolo válido', '', [
-        { label: 'Emitido em', value: dtStr },
-        { label: 'Endereço consultado', value: j.endereco },
-        { label: 'Localidade', value: local },
-        { label: 'Situação', value: 'Relatório emitido pelo portal' }
-      ]);
-    } else {
-      showStatus(false, '🔍 Protocolo não encontrado', 'Não há emissão registrada com este protocolo. Não confie no documento sem confirmar com o emissor.');
-    }
-  }).catch(function () {
-    showStatus(false, '⚠️ Falha na consulta', 'Não foi possível consultar os registros agora. Verifique sua conexão e tente novamente em instantes.');
-  });
-})();
-</script>
+
+<script src="/assets/verificar.js?v=correcoes-reais-2026-12-16"></script>
 </body>
 </html>

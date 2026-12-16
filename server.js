@@ -1,6 +1,7 @@
 // ============================================================
 // Portal Seguranca Global — Server-Side Security Backend
 // ============================================================
+const fontes = require('./fontes');
 const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -12,6 +13,7 @@ const { sanitizeInput, detectInjection, sanitizeHTML, logEvent, getLog, isPerson
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+app.set('trust proxy', 1);
 
 // ============================================================
 // SECURITY HEADERS (Helmet)
@@ -23,7 +25,7 @@ app.use(helmet({
       scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://unpkg.com"],
       fontSrc: ["https://fonts.gstatic.com"],
-      imgSrc: ["'self'", "data:", "blob:", "https://*.basemaps.cartocdn.com", "https://*.tile.openstreetmap.org", "https://*.arcgisonline.com", "https://*.googleapis.com", "https://*.google.com", "https://flagcdn.com", "https://unpkg.com", "https://images.unsplash.com", "https://commons.wikimedia.org", "https://upload.wikimedia.org", "https://thumb.wikimedia.org", "https://api.qrserver.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https://*.basemaps.cartocdn.com", "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org", "https://flagcdn.com", "https://*.arcgisonline.com", "https://*.googleapis.com", "https://*.google.com", "https://flagcdn.com", "https://unpkg.com", "https://images.unsplash.com", "https://commons.wikimedia.org", "https://upload.wikimedia.org", "https://thumb.wikimedia.org", "https://api.qrserver.com"],
       connectSrc: ["'self'", "https://formsubmit.co", "https://viacep.com.br", "https://nominatim.openstreetmap.org", "https://ntfy.sh", "https://api.allorigins.win", "https://api.rss2json.com", "https://pt.wikipedia.org", "https://commons.wikimedia.org", "https://overpass-api.de", "https://overpass.kumi.systems", "https://router.project-osrm.org", "https://routing.openstreetmap.de", "https://marine-api.open-meteo.com", "https://api.open-meteo.com"],
       frameSrc: ["https://www.google.com", "https://maps.google.com", "https://earth.google.com"],
       workerSrc: ["'self'", "blob:"],
@@ -137,7 +139,7 @@ var ONE_WEEK = 604800;
 // ser baixado por visitante. Devolve 404 identico ao de rota
 // inexistente, sem revelar que o arquivo existe.
 // ============================================================
-var JS_PUBLICO_RAIZ = ['app.js', 'sw.js', 'constituicao-data.js'];
+var JS_PUBLICO_RAIZ = ['app.js', 'sw.js', 'constituicao-data.js', 'constituicao-ui.js', 'inicial.js', 'noticias.js', 'zona-rural.js', 'caminhada-segura.js', 'descadastro.js', 'login.js', 'monitorar.js'];
 var JSON_PUBLICO_RAIZ = ['manifest.json'];
 
 app.use(function(req, res, next) {
@@ -188,13 +190,13 @@ app.use(express.static(path.join(__dirname), {
       return;
     }
     // HTML: revalida rapido (atualizacoes do portal fluem)
-    if (/\.html$/i.test(filePath)) {
-      res.set('Cache-Control', 'public, max-age=300');
+    if (/\.html$/i.test(filePath) || /\.(js|css)$/i.test(filePath)) {
+      res.set('Cache-Control', 'public, max-age=0, must-revalidate');
       return;
     }
-    // Assets versionados ou imutaveis: 7 dias no navegador
-    if (/\.(js|css|png|jpg|jpeg|gif|svg|ico|json|woff2?)$/i.test(filePath)) {
-      res.set('Cache-Control', 'public, max-age=' + ONE_WEEK);
+    // Imagens e manifesto podem ser reutilizados por um dia.
+    if (/\.(png|jpg|jpeg|gif|svg|ico|json|woff2?)$/i.test(filePath)) {
+      res.set('Cache-Control', 'public, max-age=' + ONE_DAY);
     }
   }
 }));
@@ -241,6 +243,34 @@ app.post('/api/search', searchLimiter, function(req, res) {
 // ============================================================
 // API: Health check
 // ============================================================
+app.get('/api/geo', async (req, res) => {
+  try {
+    const results = await fontes.buscarEndereco(req.query.q);
+    res.json({ ok: true, results: results.map(address => ({ ...address, display_name: address.fullAddress, address })) });
+  } catch (e) { res.status(e.status || 503).json({ ok: false, error: e.status ? e.message : 'O serviço de endereços está indisponível. Tente novamente.' }); }
+});
+app.get('/api/geo/reverse', async (req, res) => {
+  try {
+    const address = await fontes.reverter(Number(req.query.lat), Number(req.query.lng));
+    res.json({ ok: true, address, display_name: address.fullAddress, lat: address.lat, lng: address.lng });
+  } catch (e) { res.status(e.status || 503).json({ ok: false, error: e.status ? e.message : 'Não foi possível reconhecer o ponto agora. Tente novamente.' }); }
+});
+app.get('/api/noticias', async (req, res) => {
+  try { res.json(await fontes.lerNoticias(req.query.q, req.query.hl, req.query.gl, req.query.ceid)); }
+  catch (e) { res.status(e.status || 503).json({ ok: false, error: 'Não foi possível carregar as notícias. Tente novamente; nenhuma notícia antiga será apresentada como atual.' }); }
+});
+app.get('/api/rural', async (req, res) => {
+  try { res.json(await fontes.rural(Number(req.query.lat), Number(req.query.lng))); }
+  catch (e) { res.status(e.status || 503).json({ ok: false, error: e.status ? e.message : 'A consulta rural demorou mais que o esperado. Tente novamente; nenhum dado foi inventado para preencher o resultado.' }); }
+});
+app.get('/api/rota', async (req, res) => {
+  try {
+    res.json(await fontes.rota(req.query.origem, req.query.destino,
+      req.query.olat === undefined ? NaN : Number(req.query.olat), req.query.olng === undefined ? NaN : Number(req.query.olng)));
+  } catch (e) { res.status(e.status || 503).json({ ok: false, error: e.status ? e.message : 'O serviço de rotas está indisponível. Confira os endereços e tente novamente.' }); }
+});
+require('./caminhada')(app);
+
 app.get('/api/health', function(req, res) {
   res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
 });
@@ -283,7 +313,7 @@ app.use(function(err, req, res, next) {
 // ============================================================
 // START + KEEP-ALIVE
 // ============================================================
-app.listen(PORT, function() {
+app.listen(PORT, '0.0.0.0', function() {
   console.log('');
   console.log('==============================================');
   console.log('  Portal Seguranca Global v2.0 — 100% Free');

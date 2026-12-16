@@ -4,7 +4,7 @@
 // Exemplo: 'https://portal-seguranca-global.onrender.com'
 // Deixe vazio ('') para usar chamadas relativas (mesmo dominio)
 // ============================================================
-const PSG_BACKEND_URL = 'https://portal-seguranca-global.onrender.com';
+const PSG_BACKEND_URL = '';
 
 // ============================================================
 // SECURITY MODULE â€” SH_SECURITY (IIFE)
@@ -202,6 +202,22 @@ function bindUI() {
 
   var btnShare = document.getElementById('btn-share');
   if (btnShare) btnShare.addEventListener('click', openShare);
+  ['btn-gps', 'btn-gps-fab', 'nav-gps'].forEach(function(id) {
+    var button = document.getElementById(id);
+    if (button) button.addEventListener('click', function(event) { event.preventDefault(); window.openGpsModal(); });
+  });
+  var retry = document.getElementById('search-retry');
+  if (retry) retry.addEventListener('click', handleSearch);
+  [['gps-close', 'closeGpsModal'], ['gps-calculate', 'gpsCalculate'], ['gps-nav-start', 'gpsStartNav'], ['gps-nav-stop', 'gpsStopNav'], ['gps-sound', 'gpsToggleSound']].forEach(function(item) {
+    var button = document.getElementById(item[0]);
+    if (button) button.addEventListener('click', function() { window[item[1]](); });
+  });
+  var gpsOrigin = document.getElementById('gps-origin');
+  if (gpsOrigin) gpsOrigin.addEventListener('change', function() { window.gpsSetOrigin(gpsOrigin.value); });
+  ['gps-origin-input', 'gps-dest-input'].forEach(function(id) {
+    var input = document.getElementById(id);
+    if (input) input.addEventListener('keydown', function(event) { if (event.key === 'Enter') window.gpsCalculate(); });
+  });
 
   var btnViewDark = document.getElementById('btn-view-dark');
   if (btnViewDark) btnViewDark.addEventListener('click', function() { switchMapView('dark'); });
@@ -322,7 +338,7 @@ let satelliteTileLayer = null;
 let labelsLayer = null;
 
 const TILES = {
-  dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  dark: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
 };
@@ -331,11 +347,18 @@ const TILES = {
 // INIT MAP
 // ============================================================
 function initMap() {
-  map = L.map('map', { center: [-23.55, -46.63], zoom: 13, zoomControl: false, attributionControl: false, scrollWheelZoom: false });
+  if (map) { map.invalidateSize(); return; }
+  map = L.map('map', { center: [-23.55, -46.63], zoom: 13, zoomControl: false, attributionControl: true, scrollWheelZoom: true });
   L.control.zoom({ position: 'topright' }).addTo(map);
-  darkTileLayer = L.tileLayer(TILES.dark, { maxZoom: 19 }).addTo(map);
+  darkTileLayer = L.tileLayer(TILES.dark, { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  var status = document.getElementById('map-status');
+  darkTileLayer.on('loading', function() { if (status) status.textContent = 'Carregando ruas do OpenStreetMap...'; });
+  darkTileLayer.on('load', function() { if (status) status.textContent = 'Mapa: OpenStreetMap. Use os controles para aproximar ou afastar.'; });
+  darkTileLayer.on('tileerror', function() { if (status) status.textContent = 'Não foi possível carregar parte das ruas. Verifique a internet e tente novamente.'; });
   markersLayer = L.layerGroup();
+  setTimeout(function() { map.invalidateSize(); }, 120);
 }
+
 
 // ============================================================
 // GOOGLE EARTH 3D GLOBE (via iframe)
@@ -438,128 +461,59 @@ function parseCoordinates(texto) {
 // ============================================================
 // SEARCH (com validacao server-side)
 // ============================================================
-async function handleSearch() {
-  const rawQuery = document.getElementById('search-input').value.trim();
-  if (!rawQuery) return;
-
-  // Se nao aceitou os termos ainda, mostra o modal e guarda a busca pendente
-  if (!termsAccepted()) {
-    window._pendingSearch = true;
-    showTermsModal();
-    return;
-  }
-
-  // Client-side checks (primeira camada â€” rapido)
-  if (!SH_SECURITY.checkRateLimit('search')) { alert('Limite de buscas atingido. Aguarde um momento e tente novamente.'); return; }
-  if (!SH_SECURITY.throttle()) return;
-  if (SH_SECURITY.detectInjection(rawQuery)) { alert('Entrada invalida detectada.'); SH_SECURITY.logEvent('SEARCH_BLOCKED', rawQuery.substring(0, 50)); return; }
-  const query = SH_SECURITY.sanitizeInput(rawQuery);
-  if (!query) return;
-  if (!(await psgExigirConta({ kind: 'texto', query: query }))) return;
-
-  // Server-side validation (segunda camada â€” segura)
-  try {
-    var backendUrl = (typeof PSG_BACKEND_URL !== 'undefined' ? PSG_BACKEND_URL : '');
-    var valRes = await fetch(backendUrl + '/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: query }) });
-    var valData = await valRes.json();
-    if (!valRes.ok) { alert(valData.error || 'Erro de validacao no servidor.'); return; }
-  } catch(serverErr) {
-    // Se servidor nao disponivel, prossegue com validacao client-side apenas
-    console.warn('Server validation unavailable, using client-side only:', serverErr.message);
-  }
-
-  SH_SECURITY.logEvent('SEARCH_START', query.substring(0, 80));
-  showLoading('Consultando endereco...');
-  try {
-    // ---- COORDENADAS GPS (latitude, longitude) ----
-    // Aceita: "-23.4205, -51.9331" | "-23.4205 -51.9331" | "lat -23.4205 lon -51.9331"
-    // Se a pessoa digitar coordenadas, vai direto pro ponto e o Nominatim
-    // descobre o endereco mais proximo (rua, bairro, cidade).
-    const coord = parseCoordinates(query);
-    if (coord) {
-      updateLoading('Localizando as coordenadas no mapa...');
-      let addressData = { street: '', neighborhood: '', city: '', state: '', country: '', country_code: '', cep: '', fullAddress: 'Latitude ' + coord.lat + ', Longitude ' + coord.lng };
-      try {
-        const revRes = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=' + coord.lat + '&lon=' + coord.lng + '&accept-language=pt-BR', { headers: { 'Accept': 'application/json' } });
-        const rev = await revRes.json();
-        if (rev && rev.display_name) {
-          const a = rev.address || {};
-          addressData = {
-            street: a.road || a.pedestrian || a.highway || a.hamlet || '',
-            neighborhood: a.suburb || a.neighbourhood || a.quarter || '',
-            city: a.city || a.town || a.village || a.municipality || a.county || '',
-            state: a.state || '',
-            country: a.country || '',
-            country_code: a.country_code || '',
-            cep: a.postcode || '',
-            fullAddress: rev.display_name
-          };
-        }
-      } catch (revErr) { console.warn('Reverse geocode falhou, usando coordenadas diretas:', revErr.message); }
-      updateLoading('Analisando dados de criminalidade...'); await sleep(500);
-      updateLoading('Calculando o Indice de Contexto Urbano...'); await sleep(300);
-      var respCoord = await psgConsultar(coord.lat, coord.lng, addressData);
-      currentData = respCoord.dados;
-      renderDashboard(currentData);
-      psgAposConsulta(respCoord);
-      if (currentMapView === '3d') { loadGlobeOnDemand(); }
-      hideLoading();
-      return;
-    }
-    const cepClean = query.replace(/\D/g, '');
-    let addressData;
-    if (cepClean.length === 8 && /^\d{8}$/.test(cepClean)) {
-      updateLoading('Buscando CEP na base dos Correios...');
-      try {
-        const res = await fetch('https://viacep.com.br/ws/' + cepClean + '/json/');
-        const data = await res.json();
-        if (!data.erro) { addressData = { street: data.logradouro || '', neighborhood: data.bairro || '', city: data.localidade || '', state: data.uf || '', country: 'Brasil', country_code: 'br', cep: data.cep, fullAddress: [data.logradouro, data.bairro, data.localidade, data.uf, 'Brasil'].filter(Boolean).join(', ') }; }
-      } catch(e) {}
-    }
-    if (!addressData && /^\d{5}(-\d{4})?$/.test(query.trim())) { addressData = { street: '', neighborhood: '', city: '', state: '', country: 'USA', country_code: 'us', cep: query.trim(), fullAddress: query.trim() + ', United States' }; }
-    if (!addressData && /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(query.trim())) { addressData = { street: '', neighborhood: '', city: '', state: '', country: 'UK', country_code: 'gb', cep: query.trim(), fullAddress: query.trim() + ', United Kingdom' }; }
-    if (!addressData) { addressData = { street: query, neighborhood: '', city: '', state: '', country: '', country_code: '', cep: '', fullAddress: query }; }
-    updateLoading('Geolocalizando endereco...');
-    const geo = await geocodeAddress(addressData, query);
-    if (!geo) { throw new Error('Endereco nao encontrado. Tente incluir a cidade e o pais (ex.: Av. Brasil, Maringa, PR, Brasil) ou o nome completo da rodovia (ex.: Rodovia Presidente Dutra, SP, Brasil).'); }
-    let lat = geo.lat, lng = geo.lng;
-    var isBrazilCepSource = cepClean.length === 8 && addressData.cep;
-    if (!addressData.street && geo.street) { addressData.street = geo.street; }
-    if (!isBrazilCepSource && geo.street) { addressData.street = geo.street; }
-    if (!addressData.neighborhood && geo.neighborhood) { addressData.neighborhood = geo.neighborhood; }
-    if (!addressData.city && geo.city) { addressData.city = geo.city; }
-    if (!addressData.state && geo.state) { addressData.state = geo.state; }
-    if (!addressData.country && geo.country) { addressData.country = geo.country; }
-    if (!addressData.country_code && geo.country_code) { addressData.country_code = geo.country_code; }
-    // CEP do trecho: reverso no ponto resolvido. Sem resposta, cai no
-    // CEP que o proprio geocodificador devolveu para o endereco.
-    if (!isBrazilCepSource) {
-      var cepPonto = await cepDoEndereco(addressData, lat, lng);
-      if (cepPonto) { addressData.cep = cepPonto; isBrazilCepSource = true; }
-      else if (geo.postcode) { addressData.cep = geo.postcode; }
-    }
-    addressData.fullAddress = [addressData.street, addressData.neighborhood, addressData.city, addressData.state, addressData.cep, addressData.country].filter(Boolean).join(', ') || geo.displayName;
-    updateLoading('Analisando dados de criminalidade...'); await sleep(600);
-    updateLoading('Calculando infraestrutura urbana...'); await sleep(500);
-    updateLoading('Processando movimentacao de pedestres...'); await sleep(400);
-    updateLoading('Calculando o Indice de Contexto Urbano...'); await sleep(300);
-    var respConsulta = await psgConsultar(lat, lng, addressData);
-    currentData = respConsulta.dados;
-    renderDashboard(currentData);
-    psgAposConsulta(respConsulta);
-    if (currentMapView === '3d') { loadGlobeOnDemand(); }
-    hideLoading();
-  } catch (err) { hideLoading(); alert('Erro: ' + err.message); }
+function psgMostrarErro(message) {
+  hideLoading();
+  var box = document.getElementById('search-error');
+  if (!box) { alert(message); return; }
+  box.hidden = false;
+  box.querySelector('[data-error-text]').textContent = message;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-
-// ============================================================
-// PESQUISAR PELO MAPA â€” o usuario escolhe o local clicando
-// no mapa (ou usa o GPS) em vez de digitar o endereco.
-// ============================================================
-var mapselMap = null;
-var mapselMarker = null;
-var mapselChoice = null;      // { lat, lng, addressData }
-var mapselReverseSeq = 0;     // evita respostas fora de ordem
+function psgLimparErro() {
+  var box = document.getElementById('search-error');
+  if (box) box.hidden = true;
+}
+async function handleSearch() {
+  var input = document.getElementById('search-input');
+  var raw = (input.value || '').trim();
+  psgLimparErro();
+  if (!raw) { psgMostrarErro('Digite um endereço, CEP ou escolha um ponto no mapa.'); input.focus(); return; }
+  if (!termsAccepted()) { window._pendingSearch = raw; showTermsModal(); return; }
+  showLoading('Localizando o endereço...');
+  try {
+    var parsed = parseCoordinates(raw);
+    var geo;
+    if (parsed) {
+      geo = { lat: parsed.lat, lng: parsed.lng, displayName: parsed.lat + ', ' + parsed.lng, country_code: '' };
+    } else {
+      geo = await geocodeQuery(raw);
+    }
+    if (!geo) throw new Error('Endereço não encontrado. Confira o texto ou tente rua, número, cidade e estado.');
+    input.value = geo.displayName || raw;
+    updateLoading('Consultando fontes públicas...');
+    var addressData = {
+      street: geo.street || '', neighborhood: geo.neighborhood || '',
+      city: geo.city || geo.cityNorm || '', state: geo.state || '',
+      country: geo.country || '', country_code: geo.country_code || '',
+      cep: geo.cep || geo.postcode || '', fullAddress: geo.fullAddress || geo.displayName || raw,
+      lat: geo.lat, lng: geo.lng, fonte: geo.fonte || 'OpenStreetMap/Nominatim'
+    };
+    var result = await psgConsultar(geo.lat, geo.lng, addressData);
+    if (!result.dados || result.dados.semDado) throw new Error((result.dados && result.dados.aviso) || 'A fonte de dados não respondeu. Tente novamente.');
+    currentData = result.dados;
+    currentData.address = currentData.address || addressData;
+    currentData.address.lat = geo.lat;
+    currentData.address.lng = geo.lng;
+    currentData.address.fonte = geo.fonte || currentData.address.fonte;
+    currentData.address.coletadoEm = geo.coletadoEm || currentData.address.coletadoEm;
+    currentData.address.precisao = geo.precisao || '';
+    renderDashboard(currentData);
+    await registrarProtocolo(currentData);
+    hideLoading();
+  } catch (error) {
+    psgMostrarErro(error.message || 'Não foi possível concluir a consulta. Tente novamente.');
+  }
+}
 
 function openMapSearch() {
   // Respeita o termo de uso, igual a busca por texto
@@ -643,64 +597,37 @@ function mapselPick(lat, lng) {
 
 async function mapselReverseGeocode(lat, lng) {
   var seq = ++mapselReverseSeq;
-  var addrEl = document.getElementById('mapsel-picked-addr');
-  var btn = document.getElementById('mapsel-confirm');
-  var addressData = null;
-
   try {
-    var url = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=' +
-      encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) +
-      '&zoom=18&addressdetails=1';
-    var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-    var data = await res.json();
-    if (seq !== mapselReverseSeq) return; // clique mais novo venceu
-
-    var a = (data && data.address) ? data.address : {};
-    addressData = {
-      street: a.road || a.pedestrian || a.footway || '',
-      neighborhood: a.suburb || a.neighbourhood || a.quarter || a.city_district || '',
-      city: a.city || a.town || a.village || a.municipality || a.county || '',
-      state: a.state || a.region || '',
-      country: a.country || '',
-      country_code: a.country_code || '',
-      cep: a.postcode || '',
-      fullAddress: (data && data.display_name) ? data.display_name : ''
-    };
-  } catch (e) {
+    var r = await fetch('/api/geo/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+    var j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || 'Ponto não reconhecido.');
     if (seq !== mapselReverseSeq) return;
+    var a = j.address || {};
+    a.country_code = a.countryCode || '';
+    a.cep = a.postcode || '';
+    a.fullAddress = j.display_name || a.fullAddress;
+    mapselChoice = { lat: lat, lng: lng, addressData: a };
+    document.getElementById('mapsel-picked-addr').textContent = a.fullAddress;
+    document.getElementById('mapsel-confirm').disabled = false;
+    document.getElementById('mapsel-map-status').textContent = 'Endereço reconhecido. Confirme para consultar.';
+  } catch (error) {
+    if (seq !== mapselReverseSeq) return;
+    mapselChoice = null;
+    document.getElementById('mapsel-picked-addr').textContent = error.message + ' Toque em outro ponto ou tente novamente.';
+    document.getElementById('mapsel-confirm').disabled = true;
   }
-
-  // Sem resposta do servico: usa as coordenadas mesmo assim
-  if (!addressData || !addressData.fullAddress) {
-    addressData = addressData || { street: '', neighborhood: '', city: '', state: '', country: '', country_code: '', cep: '' };
-    addressData.fullAddress = 'Local no mapa (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
-  }
-
-  mapselChoice = { lat: lat, lng: lng, addressData: addressData };
-  if (addrEl) addrEl.textContent = addressData.fullAddress;
-  if (btn) btn.disabled = false;
 }
 
-// Move o mapa do modal para uma cidade/pais digitado
 async function mapselFind() {
-  var inp = document.getElementById('mapsel-find');
-  if (!inp || !mapselMap) return;
-  var q = inp.value.trim();
+  var q = document.getElementById('mapsel-find').value.trim();
   if (!q) return;
-  if (SH_SECURITY.detectInjection(q)) { alert('Entrada invalida detectada.'); return; }
-
-  var btn = document.getElementById('mapsel-find-btn');
-  if (btn) btn.disabled = true;
+  initMapSel();
+  document.getElementById('mapsel-map-status').textContent = 'Localizando...';
   try {
-    var geo = await geocodeQuery(SH_SECURITY.sanitizeInput(q));
-    if (!geo) { alert('Local nao encontrado. Tente incluir o pais.'); return; }
+    var geo = await geocodeQuery(q);
     mapselMap.setView([geo.lat, geo.lng], 13);
     mapselPick(geo.lat, geo.lng);
-  } catch (e) {
-    alert('Nao foi possivel localizar. Tente novamente.');
-  } finally {
-    if (btn) btn.disabled = false;
-  }
+  } catch (error) { document.getElementById('mapsel-map-status').textContent = error.message; }
 }
 
 // GPS dentro do modal
@@ -722,86 +649,49 @@ function runMapselGps() {
 
 // Botao "Onde estou agora" da tela inicial (sem abrir o modal)
 async function searchByGps() {
+  psgLimparErro();
   if (!termsAccepted()) { window._pendingGpsSearch = true; showTermsModal(); return; }
-  if (!navigator.geolocation) { alert('Seu navegador nao permite localizacao por GPS.'); return; }
-  if (!(await psgExigirConta({ kind: 'gps' }))) return;
-  showLoading('Obtendo sua localizacao...');
-  return new Promise(function(resolve) {
-    navigator.geolocation.getCurrentPosition(async function(pos) {
-      try { await analyzeCoords(pos.coords.latitude, pos.coords.longitude, null); }
-      finally { resolve(); }
-    }, function(err) {
-      hideLoading();
-      alert(err.code === 1
-        ? 'Permissao de localizacao negada. Autorize o acesso no navegador ou use "Pesquisar pelo Mapa".'
-        : 'Nao foi possivel obter sua localizacao. Use "Pesquisar pelo Mapa".');
-      resolve();
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
-  });
+  if (!navigator.geolocation) { psgMostrarErro('Seu navegador não oferece localização. Digite o endereço ou escolha um ponto no mapa.'); return; }
+  showLoading('Aguardando sua autorização para usar a localização...');
+  navigator.geolocation.getCurrentPosition(async function(pos) {
+    try { await analyzeCoords(pos.coords.latitude, pos.coords.longitude, null); }
+    catch (error) { psgMostrarErro(error.message); }
+  }, function() {
+    psgMostrarErro('Não foi possível obter a localização. Autorize o acesso no navegador ou digite o endereço manualmente. Nenhuma posição foi armazenada.');
+  }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
 }
-
 function confirmMapSearch() {
   if (!mapselChoice) return;
   var c = mapselChoice;
   closeMapSearch();
-  setTimeout(function() { analyzeCoords(c.lat, c.lng, c.addressData); }, 280);
+  analyzeCoords(c.lat, c.lng, c.addressData).catch(function(error) { psgMostrarErro(error.message); });
 }
-
-// ============================================================
-// ANALISE DIRETA POR COORDENADAS (usada pelo mapa e pelo GPS)
-// ============================================================
 async function analyzeCoords(lat, lng, addressData) {
-  if (!(await psgExigirConta({ kind: 'coords', lat: lat, lng: lng, addressData: addressData || null }))) return;
-  if (!SH_SECURITY.checkRateLimit('search')) { hideLoading(); alert('Limite de buscas atingido. Aguarde um momento e tente novamente.'); return; }
-  SH_SECURITY.logEvent('SEARCH_MAP', lat.toFixed(4) + ',' + lng.toFixed(4));
-  showLoading('Consultando local...');
-  try {
-    // Se veio do GPS, ainda nao temos o endereco: busca agora
-    if (!addressData) {
-      updateLoading('Identificando o endereco...');
-      try {
-        var url = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=' +
-          encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=18&addressdetails=1';
-        var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        var data = await res.json();
-        var a = (data && data.address) ? data.address : {};
-        addressData = {
-          street: a.road || a.pedestrian || '',
-          neighborhood: a.suburb || a.neighbourhood || a.quarter || '',
-          city: a.city || a.town || a.village || a.municipality || a.county || '',
-          state: a.state || a.region || '',
-          country: a.country || '',
-          country_code: a.country_code || '',
-          cep: a.postcode || '',
-          fullAddress: (data && data.display_name) ? data.display_name : ''
-        };
-      } catch (e) { addressData = null; }
-      if (!addressData || !addressData.fullAddress) {
-        addressData = { street: '', neighborhood: '', city: '', state: '', country: '', country_code: '', cep: '',
-          fullAddress: 'Local no mapa (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')' };
-      }
-    }
-
-    // Mostra na caixa de busca qual local esta sendo analisado
-    var si = document.getElementById('search-input');
-    if (si) si.value = addressData.fullAddress;
-
-    updateLoading('Analisando dados de criminalidade...'); await sleep(600);
-    updateLoading('Calculando infraestrutura urbana...'); await sleep(500);
-    updateLoading('Processando movimentacao de pedestres...'); await sleep(400);
-    updateLoading('Calculando o Indice de Contexto Urbano...'); await sleep(300);
-
-    var respConsulta = await psgConsultar(lat, lng, addressData);
-    currentData = respConsulta.dados;
-    renderDashboard(currentData);
-    psgAposConsulta(respConsulta);
-    if (currentMapView === '3d') { loadGlobeOnDemand(); }
-    hideLoading();
-  } catch (err) {
-    hideLoading();
-    alert('Erro: ' + err.message);
+  psgLimparErro();
+  showLoading('Reconhecendo o ponto escolhido...');
+  if (!addressData) {
+    var r = await fetch('/api/geo/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng));
+    var j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || 'Ponto não reconhecido. Tente outro local.');
+    addressData = j.address;
+    addressData.fullAddress = j.display_name || addressData.fullAddress;
+    addressData.cep = addressData.postcode || addressData.cep;
+    addressData.country_code = addressData.countryCode || addressData.country_code;
   }
+  var input = document.getElementById('search-input');
+  if (input) input.value = addressData.fullAddress || '';
+  updateLoading('Consultando dados públicos do local...');
+  var result = await psgConsultar(lat, lng, addressData);
+  if (!result.dados || result.dados.semDado) throw new Error((result.dados && result.dados.aviso) || 'Não foi possível concluir a consulta. Tente novamente.');
+  currentData = result.dados;
+  currentData.address = currentData.address || addressData;
+  currentData.address.lat = lat;
+  currentData.address.lng = lng;
+  renderDashboard(currentData);
+  await registrarProtocolo(currentData);
+  hideLoading();
 }
+
 
 // ============================================================
 // GEOCODIFICACAO EM CASCATA (global, sem restricao de pais)
@@ -847,38 +737,19 @@ function roadAttempts(q) {
   return out;
 }
 
-async function geocodeQuery(q, wantRoad) {
-  if (!q) return null;
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=pt,en&q=' + encodeURIComponent(q));
-    if (!r.ok) return null;
-    const j = await r.json();
-    if (!j || !j.length) return null;
-    // Em busca de rodovia, prefere resultados do tipo highway/estrada
-    var pick = j[0];
-    if (wantRoad) {
-      for (var i = 0; i < j.length; i++) {
-        if (j[i].category === 'highway' || j[i].category === 'amenity' && /fuel|police/.test(j[i].type || '')) { pick = j[i]; break; }
-      }
-    }
-    const a = pick.address || {};
-    var streetText = [a.road || a.pedestrian || a.residential || '', a.house_number || ''].filter(Boolean).join(' ');
-    var cityText = a.city || a.town || a.village || a.municipality || a.county || '';
-    var addressParts = [streetText || (a.highway || ''), a.suburb || a.neighbourhood || a.quarter || '', cityText, a.state || '', a.postcode || '', a.country || ''].filter(Boolean);
-    return {
-      lat: parseFloat(pick.lat),
-      lng: parseFloat(pick.lon),
-      displayName: addressParts.length ? addressParts.join(', ') : (pick.display_name || q),
-      postcode: a.postcode || '',
-      street: streetText,
-      neighborhood: a.suburb || a.neighbourhood || a.quarter || '',
-      city: cityText,
-      state: a.state || '',
-      country: a.country || '',
-      country_code: a.country_code || ''
-    };
-  } catch (e) { return null; }
+async function geocodeQuery(q) {
+  var response = await fetch('/api/geo?q=' + encodeURIComponent(q));
+  var body = await response.json();
+  if (!response.ok || !body.ok) throw new Error(body.error || 'O serviço de endereços está indisponível. Tente novamente.');
+  var a = body.results[0];
+  return {
+    lat: a.lat, lng: a.lng, displayName: a.fullAddress, fullAddress: a.fullAddress,
+    postcode: a.postcode, cep: a.postcode, street: a.street, neighborhood: a.neighborhood,
+    city: a.city, cityNorm: a.cityNorm, state: a.state, country: a.country,
+    country_code: a.countryCode, fonte: a.fonte, coletadoEm: a.coletadoEm, precisao: a.precisao
+  };
 }
+
 
 // CEP do TRECHO exato: geocodificacao reversa no ponto que a busca
 // resolveu. O CEP do centro da rua muda de quadra para quadra e ja saiu
@@ -1016,702 +887,61 @@ function psgToast(msg) {
   t._tm = setTimeout(function () { t.style.display = 'none'; }, 6500);
 }
 
-async function psgExigirConta(consultaPendente) {
-  try {
-    var r = await fetch('/api/auth/eu', { credentials: 'same-origin' });
-    var j = await r.json();
-    if (j && j.logado) return true;
-  } catch (e) {
-    psgToast('Nao foi possivel verificar sua conta. Confira a conexao e tente novamente.');
-    return false;
-  }
-  try { sessionStorage.setItem('psg_consulta_pendente', JSON.stringify(consultaPendente || {})); }
-  catch (e) { alert('Ative o armazenamento do navegador para guardar sua consulta durante o cadastro.'); return false; }
-  window.location.assign('/login.html?intent=consulta');
-  return false;
+function psgToast(message) {
+  var toast = document.createElement('div');
+  toast.setAttribute('role', 'status');
+  toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#16233d;color:white;padding:14px 20px;border-radius:12px;z-index:5000;max-width:90vw;text-align:center;';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 5000);
 }
 
 async function psgConsultar(lat, lng, addressData) {
-  // A coleta de dados pode falhar ou voltar vazia (fontes publicas lentas).
-  // Em vez de exibir pilares zerados, refaz a consulta ate 2 vezes antes
-  // de devolver o que veio — o aviso final fica por conta do dashboard/PDF.
-  var ultima = null;
-  for (var tentativa = 0; tentativa < 3; tentativa++) {
-    var r = await fetch('/api/consulta', {
+  var controller = new AbortController();
+  var timer = setTimeout(function() { controller.abort(); }, 45000);
+  try {
+    var resp = await fetch('/api/consulta', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ lat: lat, lng: lng, address: addressData })
     });
-    var j = null;
-    try { j = await r.json(); } catch (e) {}
-    if (r.ok && j && j.dados) {
-      ultima = j;
-      if (_psgDadosCompletos(j.dados)) return j;
-      // dados incompletos: nova tentativa apos breve pausa
-      if (tentativa < 2) await new Promise(function (res) { setTimeout(res, 900); });
-      continue;
-    }
-    if (r.status === 402 && j && j.dados) { j.acesso = 'bloqueado'; return j; }
-    throw new Error((j && j.error) || 'Nao foi possivel concluir a consulta agora. Tente novamente em instantes.');
-  }
-  return ultima;
+    var json = await resp.json();
+    if (!resp.ok) throw new Error(json.error || 'Não foi possível consultar as fontes públicas. Tente novamente.');
+    if (!json.dados || !json.dados.fonte || json.dados.fonte.indisponivel || json.dados.semDado) throw new Error((json.dados && json.dados.aviso) || 'As fontes públicas não retornaram dados suficientes para esta consulta. Tente novamente; não exibiremos zero como se fosse uma medição.');
+    return json;
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('A consulta demorou mais que o esperado. Tente novamente.');
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
-// Dados completos? O resumo gratuito (teaser) e qualquer resposta
-// marcada como "sem dado" nunca podem virar relatorio: o PDF sairia com
-// zeros no lugar de informacao ausente, como aconteceu no protocolo
-// PSG-2026-B6F8E0C1EB72.
-function _psgDadosCompletos(d) {
-  // Relatorio so existe com dado real: indice calculado a partir de
-  // contagens do OpenStreetMap. Fonte fora do ar ou raio sem cobertura
-  // vira "sem dado" — nunca zero nem numero estimado.
-  if (!d || d.teaser || d.semDado) return false;
-  if (!d.indice || d.indice.valor == null) return false;
-  return true;
+function _psgFonteTexto(data) {
+  var fonte = data && data.fonte;
+  if (!fonte) return 'Fonte não informada';
+  return (fonte.nome || 'OpenStreetMap') + (fonte.coletadoEm ? ' | Coleta: ' + fonte.coletadoEm : '');
+}
+function _psgContagem(data, key) {
+  var item = data && data.inventario && data.inventario[key];
+  return item && item.n != null ? item.n : 'sem dado';
 }
 
-function _psgFonteTexto(d) {
-  var f = (d && d.fonte) || {};
-  var partes = [];
-  partes.push('Fonte: ' + (f.nome || 'sem dado'));
-  if (f.coletadoEm) partes.push('Coleta: ' + f.coletadoEm);
-  if (d && d.raioKm) partes.push('Raio: ' + String(d.raioKm).replace('.', ',') + ' km');
-  return partes.join(' | ');
-}
-
-function _psgContagem(d, campo) {
-  var inv = (d && d.inventario) || {};
-  var item = inv[campo];
-  if (!item || item.n == null) return 'sem dado';
-  return item.n;
-}
-
-function psgAposConsulta(resp) {
-  try {
-    if (resp.acesso === 'visitante' || resp.acesso === 'bloqueado') {
-      setTimeout(function () { psgAbrirPaywall(resp.acesso, resp.planos); }, 900);
-    } else if (resp.acesso === 'cortesia') {
-      psgToast('Consulta completa gratuita.');
-    } else if (resp.acesso === 'avulsa') {
-      psgToast('Consulta avulsa utilizada. Obrigado!');
-    }
-    psgAtualizarConta();
-  } catch (e) {}
-}
-
-function psgMostrarSeloPaywall() {
-  var ja = document.getElementById('psg-teaser-banner');
-  if (ja) { ja.style.display = 'flex'; return; }
-  var alvo = document.getElementById('main-content');
-  if (!alvo) return;
-  var b = document.createElement('div');
-  b.id = 'psg-teaser-banner';
-  b.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:14px 0;padding:14px 18px;border:1px solid #f59e0b;border-radius:12px;background:linear-gradient(90deg,rgba(245,158,11,.12),rgba(30,58,138,.18));';
-  b.innerHTML = '<div style="font-size:.9rem;font-weight:600;flex:1;min-width:220px">Entre ou crie sua conta gr&#225;tis para acessar o relat&#243;rio completo.</div>' +
-    '<button type="button" id="psg-banner-btn" style="cursor:pointer;background:linear-gradient(90deg,#f59e0b,#f97316);color:#0a1128;border:0;font-weight:800;padding:10px 20px;border-radius:9px;font-size:.85rem;white-space:nowrap">Acesso gratuito</button>';
-  alvo.insertBefore(b, alvo.firstChild);
-  var btn = document.getElementById('psg-banner-btn');
-  if (btn) btn.onclick = function () { psgAbrirPaywall('bloqueado'); };
-}
-
-function psgAbrirPaywall(modo, planos) {
-  var ov = document.getElementById('psg-paywall');
-  if (!ov) return;
-  var msg = document.getElementById('psg-paywall-msg');
-  if (msg) msg.textContent = 'Entre ou crie sua conta grátis para consultar sem pagar.';
-  ov.style.display = 'flex';
-  setTimeout(function () { ov.classList.add('active'); }, 10);
-}
-
-function psgFecharPaywall() {
-  var ov = document.getElementById('psg-paywall');
-  if (!ov) return;
-  ov.classList.remove('active');
-  setTimeout(function () { ov.style.display = 'none'; }, 220);
-}
-
-async function psgAssinar(plano) {
-  var controller = new AbortController();
-  var timeout = setTimeout(function () { controller.abort(); }, 45000);
-  psgToast('Conectando ao pagamento seguro...');
-  try {
-    var r = await fetch('/api/assinatura', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      signal: controller.signal,
-      body: JSON.stringify({ plano: plano })
-    });
-    if (r.status === 401) { window.location.href = 'login.html?plano=' + encodeURIComponent(plano) + '&v=psg-auth-csp-1'; return; }
-    var j = null;
-    try { j = await r.json(); } catch (e) {}
-    if (r.ok && j && j.url) {
-      psgToast('Abrindo o pagamento seguro do Mercado Pago...');
-      window.location.assign(j.url);
-    } else {
-      var detalhe = j && j.error ? j.error : '';
-      var erro = /unauthorized/i.test(detalhe)
-        ? 'O Mercado Pago recusou a autorizacao do pagamento. Sua conta foi criada, mas nenhuma cobranca foi feita. A configuracao do pagamento precisa ser revisada.'
-        : (detalhe || 'Nao foi possivel iniciar o pagamento agora. Nenhuma cobranca foi feita. Tente novamente.');
-      psgAbrirPaywall('bloqueado');
-      var aviso = document.getElementById('psg-paywall-msg');
-      if (aviso) aviso.textContent = erro;
-      psgToast(erro);
-    }
-  } catch (e) {
-    psgToast(e.name === 'AbortError' ? 'O servidor demorou demais. Feche e tente novamente.' : 'Erro de conexao com o servidor. Tente novamente.');
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-document.addEventListener('click', function (ev) {
-  var alvo = ev.target && ev.target.closest ? ev.target.closest('[data-psg-plan], [data-psg-close]') : null;
-  if (!alvo) return;
-  if (alvo.hasAttribute('data-psg-close')) {
-    ev.preventDefault();
-    psgFecharPaywall();
-    return;
-  }
-  var plano = alvo.getAttribute('data-psg-plan');
-  if (plano) {
-    ev.preventDefault();
-    psgAssinar(plano);
-  }
-});
-
-function psgAtualizarConta() {
-  var nav = document.getElementById('psg-nav-conta');
-  if (!nav) return;
-  fetch('/api/auth/eu', { credentials: 'same-origin' })
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      if (j && j.logado) {
-        nav.textContent = 'Sair';
-        nav.removeAttribute('href');
-        nav.style.cursor = 'pointer';
-        nav.onclick = function (ev) {
-          ev.preventDefault();
-          fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
-            .then(function () { window.location.href = '/'; });
-        };
-      } else {
-        nav.textContent = 'Entrar';
-        nav.setAttribute('href', 'login.html');
-        nav.onclick = null;
-      }
-    })
-    .catch(function () {});
-}
-
-// Ao abrir a pagina: atualiza o botao de conta e, se veio de um
-// login com plano escolhido (?assinar=xxx), ja abre o pagamento.
-(function () {
-  try {
-    psgAtualizarConta();
-  } catch (e) {}
-})();
-
-// ============================================================
-// RELOGIO MUNDIAL â€” horario e fuso horario de cada pais
-// Mostra a hora local do lugar analisado (painel de resultado)
-// e do pais selecionado nas bandeiras (cabecalho de noticias).
-(function () {
-  try {
-    var params = new URLSearchParams(window.location.search);
-    if (params.get('retomar') !== 'consulta') return;
-    var raw = sessionStorage.getItem('psg_consulta_pendente');
-    if (!raw) return;
-    var pendente = JSON.parse(raw);
-    fetch('/api/auth/eu', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(async function (j) {
-      if (!j || !j.logado) {
-        window.location.assign('/login.html?intent=consulta');
-        return;
-      }
-      var tarefa;
-      if (pendente.kind === 'texto' && pendente.query) {
-        var input = document.getElementById('search-input');
-        if (input) input.value = pendente.query;
-        tarefa = handleSearch();
-      } else if (pendente.kind === 'coords' && isFinite(pendente.lat) && isFinite(pendente.lng)) {
-        tarefa = analyzeCoords(pendente.lat, pendente.lng, pendente.addressData || null);
-      } else if (pendente.kind === 'gps') {
-        tarefa = searchByGps();
-      }
-      if (tarefa) await tarefa;
-      sessionStorage.removeItem('psg_consulta_pendente');
-      if (pendente.makePdf && currentData && !currentData.teaser) await generatePDF();
-      else if (pendente.makePdf && currentData && currentData.teaser) psgToast('Para gerar o relatorio completo, entre ou crie sua conta gratuita e tente novamente.');
-      history.replaceState(null, '', window.location.pathname);
-    }).catch(function () { psgToast('Nao foi possivel retomar a consulta. Tente novamente.'); });
-  } catch (e) {}
-})();
-
-// ============================================================
-var WorldClock = (function() {
-  // Fuso principal de cada pais (IANA) â€” cobertura mundial
-  var PAIS_TZ = {
-    br:'America/Sao_Paulo', ar:'America/Argentina/Buenos_Aires', bo:'America/La_Paz', cl:'America/Santiago', co:'America/Bogota', pe:'America/Lima', uy:'America/Montevideo', py:'America/Asuncion', ve:'America/Caracas', ec:'America/Guayaquil', gy:'America/Guyana', sr:'America/Paramaribo', gf:'America/Cayenne',
-    us:'America/New_York', ca:'America/Toronto', mx:'America/Mexico_City', gt:'America/Guatemala', cr:'America/Costa_Rica', pa:'America/Panama', cu:'America/Havana', do:'America/Santo_Domingo', ht:'America/Port-au-Prince', jm:'America/Jamaica', bs:'America/Nassau', tt:'America/Port_of_Spain',
-    gb:'Europe/London', ie:'Europe/Dublin', fr:'Europe/Paris', de:'Europe/Berlin', it:'Europe/Rome', es:'Europe/Madrid', pt:'Europe/Lisbon', nl:'Europe/Amsterdam', be:'Europe/Brussels', ch:'Europe/Zurich', at:'Europe/Vienna', se:'Europe/Stockholm', no:'Europe/Oslo', dk:'Europe/Copenhagen', fi:'Europe/Helsinki', is:'Atlantic/Reykjavik', pl:'Europe/Warsaw', cz:'Europe/Prague', gr:'Europe/Athens', tr:'Europe/Istanbul', hu:'Europe/Budapest', ro:'Europe/Bucharest', bg:'Europe/Sofia', hr:'Europe/Zagreb', rs:'Europe/Belgrade', sk:'Europe/Bratislava', si:'Europe/Ljubljana', ua:'Europe/Kyiv', by:'Europe/Minsk', lt:'Europe/Vilnius', lv:'Europe/Riga', ee:'Europe/Tallinn',
-    ru:'Europe/Moscow', kz:'Asia/Almaty', uz:'Asia/Tashkent',
-    jp:'Asia/Tokyo', cn:'Asia/Shanghai', kr:'Asia/Seoul', tw:'Asia/Taipei', hk:'Asia/Hong_Kong', mo:'Asia/Macau', mn:'Asia/Ulaanbaatar', in:'Asia/Kolkata', pk:'Asia/Karachi', bd:'Asia/Dhaka', lk:'Asia/Colombo', np:'Asia/Kathmandu', mv:'Indian/Maldives', bt:'Asia/Thimphu',
-    ae:'Asia/Dubai', sa:'Asia/Riyadh', qa:'Asia/Qatar', kw:'Asia/Kuwait', bh:'Asia/Bahrain', om:'Asia/Muscat', ye:'Asia/Aden', il:'Asia/Jerusalem', jo:'Asia/Amman', lb:'Asia/Beirut', sy:'Asia/Damascus', iq:'Asia/Baghdad', ir:'Asia/Tehran', af:'Asia/Kabul',
-    th:'Asia/Bangkok', vn:'Asia/Ho_Chi_Minh', id:'Asia/Jakarta', my:'Asia/Kuala_Lumpur', sg:'Asia/Singapore', ph:'Asia/Manila', kh:'Asia/Phnom_Penh', la:'Asia/Vientiane', mm:'Asia/Yangon', bn:'Asia/Brunei',
-    au:'Australia/Sydney', nz:'Pacific/Auckland', fj:'Pacific/Fiji', pg:'Pacific/Port_Moresby',
-    eg:'Africa/Cairo', ma:'Africa/Casablanca', dz:'Africa/Algiers', tn:'Africa/Tunis', ly:'Africa/Tripoli', sd:'Africa/Khartoum', et:'Africa/Addis_Ababa', ke:'Africa/Nairobi', ug:'Africa/Kampala', tz:'Africa/Dar_es_Salaam', rw:'Africa/Kigali', ng:'Africa/Lagos', gh:'Africa/Accra', ci:'Africa/Abidjan', sn:'Africa/Dakar', cm:'Africa/Douala', ao:'Africa/Luanda', zm:'Africa/Lusaka', zw:'Africa/Harare', mz:'Africa/Maputo', bw:'Africa/Gaborone', na:'Africa/Windhoek', za:'Africa/Johannesburg', mu:'Indian/Mauritius', sc:'Indian/Mahe', mg:'Africa/Antananarivo'
-  };
-  // Ajustes por estado/provincia (paises com varios fusos)
-  var BR_TZ = { am:'America/Manaus', rr:'America/Manaus', ro:'America/Porto_Velho', ac:'America/Rio_Branco', mt:'America/Cuiaba', ms:'America/Campo_Grande' };
-  var US_TZ = { az:'America/Phoenix', co:'America/Denver', id:'America/Denver', mt:'America/Denver', nm:'America/Denver', ut:'America/Denver', wy:'America/Denver', ca:'America/Los_Angeles', nv:'America/Los_Angeles', wa:'America/Los_Angeles', or:'America/Los_Angeles', ak:'America/Anchorage', hi:'Pacific/Honolulu', al:'America/Chicago', ar:'America/Chicago', il:'America/Chicago', ia:'America/Chicago', ks:'America/Chicago', la:'America/Chicago', mn:'America/Chicago', ms:'America/Chicago', mo:'America/Chicago', ne:'America/Chicago', nd:'America/Chicago', ok:'America/Chicago', sd:'America/Chicago', tn:'America/Chicago', tx:'America/Chicago', wi:'America/Chicago', ct:'America/New_York', de:'America/New_York', fl:'America/New_York', ga:'America/New_York', in:'America/New_York', ky:'America/New_York', me:'America/New_York', md:'America/New_York', ma:'America/New_York', mi:'America/New_York', nh:'America/New_York', nj:'America/New_York', ny:'America/New_York', nc:'America/New_York', oh:'America/New_York', pa:'America/New_York', ri:'America/New_York', sc:'America/New_York', vt:'America/New_York', va:'America/New_York', wv:'America/New_York', dc:'America/New_York' };
-
-  function tzDoLocal(countryCode, state) {
-    var cc = String(countryCode || '').toLowerCase().trim();
-    var uf = String(state || '').toLowerCase().replace(/[^a-z]/g, '').trim();
-    if (!cc) return null;
-    if (cc === 'br' && BR_TZ[uf]) return BR_TZ[uf];
-    if (cc === 'us' && US_TZ[uf]) return US_TZ[uf];
-    return PAIS_TZ[cc] || null;
-  }
-  function partesHora(tz) {
-    try {
-      var d = new Date();
-      var hora = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d);
-      var fuso = '';
-      try {
-        fuso = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(d).filter(function(p) { return p.type === 'timeZoneName'; })[0].value;
-      } catch (e) {
-        try { fuso = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(d).filter(function(p) { return p.type === 'timeZoneName'; })[0].value; } catch (e2) { fuso = ''; }
-      }
-      if (fuso && /^GMT/i.test(fuso)) { fuso = 'UTC' + fuso.replace(/^GMT/i, ''); }
-      return { hora: hora, fuso: fuso };
-    } catch (e) { return null; }
-  }
-
-  // Relogio do lugar analisado (painel de resultado)
-  var tzLocal = null;
-  function setLocalClock(countryCode, state) {
-    tzLocal = tzDoLocal(countryCode, state);
-    var el = document.getElementById('result-clock');
-    if (!el) return;
-    if (!tzLocal) { el.style.display = 'none'; return; }
-    el.style.display = 'block';
-    tickLocal();
-  }
-  function tickLocal() {
-    var el = document.getElementById('result-clock');
-    if (!el || !tzLocal) return;
-    var p = partesHora(tzLocal);
-    if (p) { el.innerHTML = '&#128337; Hor&aacute;rio local: <b>' + p.hora + '</b>' + (p.fuso ? ' <span style="color:var(--text-muted);font-weight:500;">(' + p.fuso + ')</span>' : ''); }
-  }
-
-  // Relogio do pais selecionado nas bandeiras (cabecalho de noticias)
-  function tickFeed() {
-    var el = document.getElementById('feed-clock');
-    if (!el) return;
-    var cc = '';
-    try { cc = (localStorage.getItem('psg_feed_pais') || 'br').toLowerCase(); } catch (e) { cc = 'br'; }
-    var tz = PAIS_TZ[cc] || null;
-    if (!tz) { el.style.display = 'none'; return; }
-    var p = partesHora(tz);
-    if (p) { el.innerHTML = '&#128337; ' + p.hora + ' ' + (p.fuso || ''); }
-  }
-
-  setInterval(function() { tickLocal(); tickFeed(); }, 1000);
-  return { setLocalClock: setLocalClock, tzDoLocal: tzDoLocal, partesHora: partesHora };
-})();
-
-// ============================================================
-// AVISOS DE RODOVIA â€” pedagios e radares (dados do OpenStreetMap)
-// Consulta a API Overpass num raio de 8 km do ponto analisado
-// e mostra aviso no painel + marcadores no mapa.
-// ============================================================
-var roadAlertsLayer = null;
-function roadEsc(s) { return String(s || '').replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function roadDistanceKm(lat1, lng1, lat2, lng2) {
-  var R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
-  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-async function loadRoadAlerts(lat, lng) {
-  var R = 8000; // raio de busca: 8 km
-  var q = '[out:json][timeout:25];(' +
-    'node(around:' + R + ',' + lat + ',' + lng + ')[barrier=toll_booth];' +
-    'node(around:' + R + ',' + lat + ',' + lng + ')[highway=speed_camera];' +
-    'way(around:300,' + lat + ',' + lng + ')[highway][maxspeed];' +
-    ');out body center 90;';
-  var endpoints = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter'
-  ];
-  var alerts = null;
-  for (var e = 0; e < endpoints.length && !alerts; e++) {
-    try {
-      var r = await fetch(endpoints[e], {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-        body: 'data=' + encodeURIComponent(q)
-      });
-      if (r.ok) {
-        var j = await r.json();
-        var pedagios = [], radares = [], vias = [];
-        (j.elements || []).forEach(function(el) {
-          var tags = el.tags || {};
-          if (el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number') {
-            var item = {
-              lat: el.lat, lng: el.lon,
-              name: tags.name || tags.operator || tags.ref || '',
-              maxspeed: tags['maxspeed'] || ''
-            };
-            if (tags.barrier === 'toll_booth') pedagios.push(item);
-            else if (tags.highway === 'speed_camera') radares.push(item);
-          } else if (el.type === 'way' && el.center && tags.maxspeed) {
-            vias.push({
-              lat: el.center.lat, lng: el.center.lon,
-              name: tags.name || tags.ref || '',
-              maxspeed: String(tags.maxspeed)
-            });
-          }
-        });
-        alerts = { pedagios: pedagios, radares: radares, vias: vias };
-      }
-    } catch (err) { /* tenta o proximo espelho */ }
-  }
-  renderRoadAlerts(alerts, lat, lng);
-}
-function roadSpeedLabel(ms) {
-  var s = String(ms || '').trim().toLowerCase();
-  if (!s) return null;
-  if (s === 'none' || s === 'unlimited') return 'sem limite';
-  if (s === 'walk') return 'area de pedestres';
-  if (/^\d+(\.\d+)?$/.test(s)) return s + ' km/h';
-  if (/^\d+(\.\d+)?\s*mph$/.test(s)) return String(ms).trim() + ' (mph)';
-  if (/^\d+/.test(s)) return String(ms).trim() + ' km/h';
-  if (/^[a-z]{2}:/.test(s)) return null; // valores regionais complexos do OSM
-  return String(ms).trim();
-}
-function renderRoadAlerts(alerts, lat, lng) {
-  // Caixa de aviso no painel (abaixo do cabecalho do resultado)
-  var header = document.querySelector('.result-header');
-  var box = document.getElementById('road-alerts');
-  if (!box && header && header.parentNode) {
-    box = document.createElement('div');
-    box.id = 'road-alerts';
-    header.parentNode.insertBefore(box, header.nextSibling);
-  }
-  if (!box) return;
-  // Limite de velocidade da via mais proxima (badge amarelo sob o endereco)
-  var speedEl = document.getElementById('result-speed');
-  var vias = (alerts && alerts.vias && alerts.vias.length) ? alerts.vias : [];
-  if (speedEl) {
-    var mostrou = false;
-    if (vias.length) {
-      var ord = vias.map(function(v) { v._d = roadDistanceKm(lat, lng, v.lat, v.lng); return v; }).sort(function(a, b) { return a._d - b._d; });
-      for (var i = 0; i < ord.length; i++) {
-        var lbl = roadSpeedLabel(ord[i].maxspeed);
-        if (lbl) {
-          speedEl.style.display = 'block';
-          speedEl.innerHTML = '&#128678; Limite de velocidade: <b>' + roadEsc(lbl) + '</b>' + (ord[i].name ? ' &mdash; ' + roadEsc(ord[i].name) : '') + ' <span style="color:var(--text-muted);font-weight:500;">(via mais proxima)</span>';
-          mostrou = true;
-          break;
-        }
-      }
-    }
-    if (!mostrou) speedEl.style.display = 'none';
-  }
-  if (!alerts) {
-    box.style.cssText = 'display:none;';
-    return;
-  }
-  var pedagios = alerts.pedagios, radares = alerts.radares;
-  var total = pedagios.length + radares.length;
-  var css = 'margin:14px 0;border-radius:12px;padding:14px 18px;font-size:.86rem;line-height:1.6;';
-  if (total === 0) {
-    box.style.cssText = css + 'border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:#86efac;';
-    box.innerHTML = '&#9989; Nenhum ped&aacute;gio ou radar cadastrado no OpenStreetMap num raio de 8 km deste ponto.';
-    return;
-  }
-  // Ordena por distancia e limita a lista
-  var fmt = function(list) {
-    return list.map(function(p) { p._d = roadDistanceKm(lat, lng, p.lat, p.lng); return p; })
-               .sort(function(a, b) { return a._d - b._d; });
-  };
-  pedagios = fmt(pedagios); radares = fmt(radares);
-  var linhas = [];
-  pedagios.slice(0, 4).forEach(function(p) {
-    linhas.push('<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;"><span>&#128176; Ped&aacute;gio' + (p.name ? ' &mdash; <b>' + roadEsc(p.name) + '</b>' : '') + '</span><span style="color:var(--text-muted);white-space:nowrap;">' + p._d.toFixed(1) + ' km</span></div>');
+async function registrarProtocolo(data) {
+  if (data._protocolo && data._emissaoProtocolo) return { protocolo: data._protocolo, emissao: data._emissaoProtocolo };
+  var e = data.address || {}, ind = data.indice || {};
+  var response = await fetch('/api/relatorios', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ endereco: e.fullAddress, cidade: e.city || e.cityNorm, estado: e.state, pais: e.country, indice: ind.valor })
   });
-  if (pedagios.length > 4) linhas.push('<div style="color:var(--text-muted);padding:3px 0;">+ ' + (pedagios.length - 4) + ' outro(s) ped&aacute;gio(s) no raio</div>');
-  radares.slice(0, 4).forEach(function(p) {
-    linhas.push('<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;"><span>&#128247; Radar' + (p.maxspeed ? ' &mdash; m&aacute;x. <b>' + roadEsc(p.maxspeed) + '</b>' : '') + '</span><span style="color:var(--text-muted);white-space:nowrap;">' + p._d.toFixed(1) + ' km</span></div>');
-  });
-  if (radares.length > 4) linhas.push('<div style="color:var(--text-muted);padding:3px 0;">+ ' + (radares.length - 4) + ' outro(s) radar(es) no raio</div>');
-  var temPed = pedagios.length > 0, temRad = radares.length > 0;
-  box.style.cssText = css + 'border:1px solid rgba(250,204,21,.4);background:rgba(250,204,21,.08);color:#fde047;';
-  box.innerHTML = '<div style="font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em;">&#9888;&#65039; Aten&ccedil;&atilde;o na via &mdash; ' +
-    (temPed ? pedagios.length + ' ped&aacute;gio(s)' : '') + (temPed && temRad ? ' e ' : '') + (temRad ? radares.length + ' radar(es)' : '') + ' num raio de 8 km</div>' +
-    linhas.join('') +
-    '<div style="margin-top:8px;font-size:.72rem;color:var(--text-muted);">Veja os marcadores &#128176; (ped&aacute;gio) e &#128247; (radar) no mapa. Dados do OpenStreetMap.</div>';
-  // Marcadores no mapa
-  try {
-    if (roadAlertsLayer) { map.removeLayer(roadAlertsLayer); roadAlertsLayer = null; }
-    roadAlertsLayer = L.layerGroup();
-    var mkIcon = function(emoji, fundo) {
-      return L.divIcon({
-        className: '',
-        html: '<div style="background:' + fundo + ';border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);"><span style="transform:rotate(45deg);font-size:14px;line-height:1;">' + emoji + '</span></div>',
-        iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30]
-      });
-    };
-    pedagios.forEach(function(p) {
-      L.marker([p.lat, p.lng], { icon: mkIcon('&#128176;', 'linear-gradient(135deg,#b45309,#f59e0b)'), zIndexOffset: 500 })
-        .addTo(roadAlertsLayer)
-        .bindPopup('<b>&#128176; Ped&aacute;gio</b>' + (p.name ? '<br>' + roadEsc(p.name) : '') + '<br>' + p._d.toFixed(1) + ' km do ponto analisado');
-    });
-    radares.forEach(function(p) {
-      L.marker([p.lat, p.lng], { icon: mkIcon('&#128247;', 'linear-gradient(135deg,#b91c1c,#ef4444)'), zIndexOffset: 500 })
-        .addTo(roadAlertsLayer)
-        .bindPopup('<b>&#128247; Radar de velocidade</b>' + (p.maxspeed ? '<br>Velocidade m&aacute;xima: ' + roadEsc(p.maxspeed) : '') + '<br>' + p._d.toFixed(1) + ' km do ponto analisado');
-    });
-    if (currentMapView === 'dark' || currentMapView === 'satellite') { roadAlertsLayer.addTo(map); }
-  } catch (e) { /* mapa em modo 3D ou nao iniciado */ }
+  var report = await response.json();
+  if (!response.ok || !report.protocolo) throw new Error(report.error || 'Não foi possível registrar o protocolo.');
+  data._protocolo = report.protocolo;
+  data._emissaoProtocolo = report.emissao;
+  var element = document.getElementById('result-protocol');
+  if (element) element.textContent = 'Protocolo: ' + report.protocolo + ' · Emissão: ' + new Date(report.emissao).toLocaleString('pt-BR');
+  return report;
 }
 
-// ============================================================
-// AVISOS NAUTICOS — rios, mares e navegacao
-// Detecta corpos d'agua proximos (OpenStreetMap), mostra
-// condicoes do mar em tempo real (Open-Meteo Marine) e orienta
-// com base nas autoridades de navegacao do mundo.
-// ============================================================
-var nauticLayer = null;
-var currentNautic = null;   // estado nautico da ultima busca (para o PDF)
-function nauticEsc(s) { return roadEsc(s); }
-// "Rio Tiete" -> "Rio Tiete"; "Represa Billings" (tipo agua) -> "Corpo d'agua — Represa Billings"
-function nauticNomeLabel(a) {
-  var rot = { rio: 'Rio', baia: 'Ba\u00eda', lago: 'Lago', canal: 'Canal', agua: 'Corpo d\u2019\u00e1gua' }[a.tipo] || 'Corpo d\u2019\u00e1gua';
-  var nm = a.nome || rot;
-  if (!a.nome) return rot;
-  var norm = function(x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-  if (norm(a.nome).indexOf(norm(rot)) === 0) return nm;
-  return rot + ' \u2014 ' + nm;
-}
-function nauticTipoLabel(t) {
-  var m = { rio: 'Rio', baia: 'Ba&iacute;a', lago: 'Lago', canal: 'Canal', agua: 'Corpo d&apos;&aacute;gua' };
-  return m[t] || 'Corpo d&apos;&aacute;gua';
-}
-async function nauticFetchOverpass(lat, lng) {
-  var q = '[out:json][timeout:25];(' +
-    'way(around:4000,' + lat + ',' + lng + ')[natural=water];' +
-    'way(around:4000,' + lat + ',' + lng + ')[waterway=river];' +
-    'way(around:4000,' + lat + ',' + lng + ')[natural=bay];' +
-    'relation(around:4000,' + lat + ',' + lng + ')[natural=water];' +
-    ');out tags center 40;';
-  var endpoints = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter'
-  ];
-  for (var e = 0; e < endpoints.length; e++) {
-    try {
-      var r = await fetch(endpoints[e], {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-        body: 'data=' + encodeURIComponent(q)
-      });
-      if (r.ok) return await r.json();
-    } catch (err) { /* tenta o proximo espelho */ }
-  }
-  return null;
-}
-async function nauticMarine(lat, lng) {
-  try {
-    var u = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + lat + '&longitude=' + lng +
-      '&current=wave_height,wind_wave_height,swell_wave_height,swell_wave_period,sea_surface_temperature&timezone=auto';
-    var r = await fetch(u);
-    if (!r.ok) return null;
-    var j = await r.json();
-    if (j && j.current && j.current.wave_height != null) return j.current;
-    return null;
-  } catch (e) { return null; }
-}
-// Detecta se o ponto esta em MAR ABERTO (oceano, longe da terra).
-// Se a API marinha responder com ondas e nao houver endereco em terra,
-// e mar aberto. Funciona em qualquer oceano do planeta.
-async function detectarMarAberto(lat, lng, addressData) {
-  try {
-    var mar = await nauticMarine(lat, lng);
-    if (!mar || typeof mar.wave_height !== 'number') return false;
-    var temEndereco = addressData && (addressData.street || addressData.city || addressData.country);
-    var full = ((addressData && addressData.fullAddress) || '').toLowerCase();
-    var eAgua = /(oceano|ocean|mar do|mar de|atlantic|pacific|indian ocean|atlantico|pacifico|indico)/.test(full);
-    if (!temEndereco || eAgua) return true;
-  } catch (e) {}
-  return false;
-}
-// Altitude do terreno no ponto (Open-Elevation) — para informar
-// o relevo e situacoes aereas/em voo.
-async function fetchAltitude(lat, lng) {
-  try {
-    var r = await fetch('https://api.open-elevation.com/api/v1/lookup?locations=' + lat + ',' + lng);
-    if (!r.ok) return null;
-    var j = await r.json();
-    if (j && j.results && j.results[0] && typeof j.results[0].elevation === 'number') {
-      return Math.round(j.results[0].elevation);
-    }
-  } catch (e) {}
-  return null;
-}
-async function loadNauticAlerts(lat, lng) {
-  var box = document.getElementById('nautic-alerts');
-  var header = document.querySelector('.result-header');
-  if (!box && header && header.parentNode) {
-    box = document.createElement('div');
-    box.id = 'nautic-alerts';
-    var ref = document.getElementById('road-alerts') || header;
-    header.parentNode.insertBefore(box, ref.nextSibling);
-  }
-  if (!box) return;
-  var css = 'margin:14px 0;border-radius:12px;padding:14px 18px;font-size:.86rem;line-height:1.6;';
-  // A consulta menciona agua? (rio, mar, praia, lago...)
-  var consulta = '';
-  try { consulta = ((document.getElementById('search-input') || {}).value || '').toLowerCase(); } catch (e) {}
-  var palavraAgua = /(rio|river|lago|lake|mar |sea|oceano|ocean|baia|bay|canal|praia|beach|represa|lagoa|delta|estuario|portugal porto)/.test(' ' + consulta + ' ');
-  // 1) Corpos d'agua num raio de 4 km
-  var j = await nauticFetchOverpass(lat, lng);
-  var aguas = [];
-  if (j && j.elements) {
-    j.elements.forEach(function(el) {
-      var tags = el.tags || {};
-      var pt = (el.type === 'node') ? el : el.center;
-      if (!pt || typeof pt.lat !== 'number' || typeof (pt.lon || pt.lng) !== 'number') return;
-      var tipo = '';
-      if (tags.waterway === 'river') tipo = 'rio';
-      else if (tags.natural === 'bay') tipo = 'baia';
-      else if (tags.natural === 'water') tipo = (tags.water === 'lake' ? 'lago' : (tags.water === 'canal' ? 'canal' : 'agua'));
-      if (!tipo) return;
-      var lon = pt.lon != null ? pt.lon : pt.lng;
-      aguas.push({
-        nome: tags.name || '', tipo: tipo, lat: pt.lat, lng: lon,
-        d: roadDistanceKm(lat, lng, pt.lat, lon)
-      });
-    });
-    aguas.sort(function(a, b) { return a.d - b.d; });
-    var vistos = {}, unicas = [];
-    aguas.forEach(function(a) {
-      var k = (a.nome || a.tipo);
-      if (!vistos[k]) { vistos[k] = 1; unicas.push(a); }
-    });
-    aguas = unicas.slice(0, 4);
-  }
-  var temAgua = aguas.length > 0;
-  if (!temAgua && !palavraAgua) {
-    currentNautic = { temAgua: false, aguas: [], mar: null, aguaQuery: false };
-    box.style.cssText = 'display:none;'; return;
-  }
-
-  // 2) Condicoes do mar no ponto d'agua mais proximo
-  var alvoMar = temAgua ? aguas[0] : { lat: lat, lng: lng };
-  var mar = await nauticMarine(alvoMar.lat, alvoMar.lng);
-  currentNautic = { temAgua: temAgua, aguas: aguas, mar: mar, aguaQuery: palavraAgua };
-
-  // 3) Montagem do painel
-  var linhas = [];
-  if (temAgua) {
-    linhas.push('<div style="font-weight:800;margin-bottom:4px;">&#127754; Corpos d&apos;&aacute;gua num raio de 4 km:</div>');
-    aguas.forEach(function(a) {
-      linhas.push('<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;"><span>&#128167; <b>' + nauticEsc(nauticNomeLabel(a)) + '</b></span><span style="color:var(--text-muted);white-space:nowrap;">' + a.d.toFixed(1) + ' km</span></div>');
-    });
-  } else {
-    linhas.push('<div style="font-weight:800;margin-bottom:4px;">&#127754; Local consultado &eacute; um ambiente aqu&aacute;tico.</div>');
-  }
-  var cor, iconeStatus, textoStatus;
-  if (mar && typeof mar.wave_height === 'number') {
-    var onda = mar.wave_height;
-    linhas.push('<div style="font-weight:800;margin:10px 0 4px;">&#9875;&#65039; Condi&ccedil;&otilde;es do mar agora (Open-Meteo Marine):</div>');
-    var itens = ['&#127754; Ondas: <b>' + onda.toFixed(1).replace('.', ',') + ' m</b>'];
-    if (mar.swell_wave_height != null) itens.push('Ondula&ccedil;&atilde;o: <b>' + mar.swell_wave_height.toFixed(1).replace('.', ',') + ' m</b>');
-    if (mar.swell_wave_period != null) itens.push('per&iacute;odo <b>' + Math.round(mar.swell_wave_period) + ' s</b>');
-    if (mar.sea_surface_temperature != null) itens.push('&aacute;gua: <b>' + mar.sea_surface_temperature.toFixed(0) + '&deg;C</b>');
-    linhas.push('<div style="padding:3px 0;">' + itens.join(' &bull; ') + '</div>');
-    if (onda < 1) { cor = 'rgba(34,197,94,.4)'; iconeStatus = '&#9989;'; textoStatus = 'MAR CALMO &mdash; condi&ccedil;&otilde;es adequadas para banho e navega&ccedil;&atilde;o com os cuidados normais.'; }
-    else if (onda < 2) { cor = 'rgba(250,204,21,.4)'; iconeStatus = '&#9888;&#65039;'; textoStatus = 'MAR AGITADO &mdash; cautela: banhistas devem respeitar as bandeiras dos salva-vidas e pequenas embarca&ccedil;&otilde;es devem redobrar a aten&ccedil;&atilde;o.'; }
-    else { cor = 'rgba(239,68,68,.4)'; iconeStatus = '&#128680;'; textoStatus = 'MAR PERIGOSO &mdash; ondas altas: banho e navega&ccedil;&atilde;o N&Atilde;O s&atilde;o recomendados. Aguarde a melhoria das condi&ccedil;&otilde;es.'; }
-  } else {
-    cor = 'rgba(59,130,246,.4)';
-    iconeStatus = '&#8505;&#65039;';
-    textoStatus = 'Corpo d&apos;&aacute;gua continental (rio/lago) &mdash; aten&ccedil;&atilde;o a correnteza, enchentes e margens alagadas.';
-  }
-  box.style.cssText = css + 'border:1px solid ' + cor + ';background:rgba(59,130,246,.08);color:#93c5fd;';
-  box.innerHTML =
-    '<div style="font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em;">&#9875;&#65039; Avisos n&aacute;uticos &mdash; Marinha e autoridades de navega&ccedil;&atilde;o</div>' +
-    linhas.join('') +
-    '<div style="margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid ' + cor + ';background:rgba(0,0,0,.18);">' + iconeStatus + ' <b>' + textoStatus + '</b></div>' +
-    '<div style="margin-top:8px;font-size:.75rem;line-height:1.7;">' +
-    '&#128680; <b>Emerg&ecirc;ncia no mar e rios:</b> Canal 16 VHF (156,8 MHz) &mdash; frequ&ecirc;ncia internacional de socorro &mdash; e os telefones de emerg&ecirc;ncia do seu pa&iacute;s (192/193 no Brasil).<br>' +
-    '&#9875;&#65039; <b>Antes de navegar:</b> consulte os <a href="https://www.marinha.mil.br/chm/" target="_blank" rel="noopener" style="color:#60a5fa;">Avisos aos Navegantes da Marinha do Brasil (CHM/DHN)</a>, as Cartas N&aacute;uticas oficiais e as normas da <a href="https://www.imo.org" target="_blank" rel="noopener" style="color:#60a5fa;">IMO (Organiza&ccedil;&atilde;o Mar&iacute;tima Internacional)</a>.<br>' +
-    '&#127757; Banhistas: respeite as bandeiras dos salva-vidas, nade em &aacute;reas monitoradas e nunca subestime correntes de retorno.<br>' +
-    '&#127885; <b>Homenagem:</b> &agrave;s Marinhas de Guerra e Guardas Costeiras de todo o planeta, que guardam rios, mares e vidas &mdash; respeito, reconhecimento e gratid&atilde;o.<br>' +
-    '<span style="color:var(--text-muted);font-size:.68rem;">Dados de &aacute;gua: OpenStreetMap e Open-Meteo Marine. Os avisos oficiais de navega&ccedil;&atilde;o s&atilde;o emitidos pelas autoridades navais de cada pa&iacute;s.</span>' +
-    '</div>';
-  // 4) Marcadores de agua no mapa
-  try {
-    if (nauticLayer) { map.removeLayer(nauticLayer); nauticLayer = null; }
-    if (aguas.length && map && typeof L !== 'undefined') {
-      nauticLayer = L.layerGroup();
-      var nautIcon = L.divIcon({
-        className: '',
-        html: '<div style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);"><span style="transform:rotate(45deg);font-size:14px;line-height:1;">&#128167;</span></div>',
-        iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30]
-      });
-      aguas.forEach(function(a) {
-        L.marker([a.lat, a.lng], { icon: nautIcon, zIndexOffset: 400 })
-          .addTo(nauticLayer)
-          .bindPopup('<b>' + nauticEsc(nauticNomeLabel(a)) + '</b><br>' + a.d.toFixed(1) + ' km do ponto analisado');
-      });
-      if (currentMapView === 'dark' || currentMapView === 'satellite') { nauticLayer.addTo(map); }
-    }
-  } catch (e) { /* mapa em modo 3D ou nao iniciado */ }
-}
-
-// ============================================================
-// PAINEL DE AMBIENTE — informa se o GPS caiu em TERRA, MAR ou
-// mostra a ALTITUDE do terreno (util para voo/montanha). Aparece
-// logo acima do resultado, em qualquer consulta.
-// ============================================================
-async function mostrarPainelAmbiente(lat, lng, address) {
-  var alvo = document.getElementById('result-meta');
-  var header = document.querySelector('.result-header');
-  var box = document.getElementById('ambiente-info');
-  if (!box && header && header.parentNode) {
-    box = document.createElement('div');
-    box.id = 'ambiente-info';
-    var ref = document.getElementById('road-alerts') || header;
-    header.parentNode.insertBefore(box, ref.nextSibling);
-  }
-  if (!box) return;
-  box.style.cssText = 'margin:12px 0;padding:10px 16px;border-radius:11px;font-size:.82rem;line-height:1.5;border:1px solid rgba(59,130,246,.3);background:rgba(59,130,246,.07);color:#93c5fd;';
-  box.innerHTML = '&#128205; <b>Localiza&ccedil;&atilde;o do GPS:</b> analisando ambiente...';
-
-  var altitude = await fetchAltitude(lat, lng);
-  var marAberto = await detectarMarAberto(lat, lng, address);
-  var partes = [];
-  var icone = '&#128205;';
-  if (marAberto) {
-    icone = '&#127754;';
-    partes.push('<b>Mar aberto / oceano</b> &mdash; o ponto caiu na &aacute;gua, longe da costa. Veja os avisos n&aacute;uticos abaixo (ondas, temperatura do mar e orienta&ccedil;&otilde;es de navega&ccedil;&atilde;o).');
-  } else {
-    var temEndereco = address && (address.street || address.city);
-    partes.push('<b>Terra firme</b>' + (temEndereco ? ' &mdash; ' + (address.street ? address.street + (address.city ? ', ' + address.city : '') : (address.city || address.country || '')) : '') + '.');
-  }
-  if (altitude != null) {
-    partes.push('&#9968;&#65039; Altitude: <b>' + altitude.toLocaleString('pt-BR') + ' m</b> acima do n&iacute;vel do mar' + (altitude > 2500 ? ' (alta montanha &mdash; aten&ccedil;&atilde;o a clima e altitude)' : '') + '.');
-  }
-  box.innerHTML = icone + ' <b>Ambiente do ponto:</b> ' + partes.join(' ');
-}
-
-// ============================================================
-// RENDER DASHBOARD
-// ============================================================
 function renderDashboard(data) {
   document.getElementById('main-content').classList.add('active');
   if (!map) { try { initMap(); } catch(e) { console.error('[MAP] initMap falhou:', e); } }
@@ -1719,7 +949,7 @@ function renderDashboard(data) {
   document.getElementById('result-address').textContent = data.address.fullAddress;
   var metaEl = document.getElementById('result-meta');
   var coordsTxt = data.lat.toFixed(5) + ', ' + data.lng.toFixed(5);
-  metaEl.textContent = 'Lat ' + data.lat.toFixed(4) + ' | Lng ' + data.lng.toFixed(4) + (data.address.cep ? ' | CEP ' + data.address.cep : '') + ' | Raio de analise: 1.5km';
+  metaEl.textContent = 'Lat ' + data.lat.toFixed(4) + ' | Lng ' + data.lng.toFixed(4) + (data.address.cep ? ' | CEP ' + data.address.cep : '') + ' | Raio de analise: 1.5km' + (data.address.precisao ? ' | ' + data.address.precisao : '');
   // Botao "Copiar GPS" — facilita o usuario guardar/compartilhar o ponto exato
   if (!document.getElementById('psg-copy-gps')) {
     var btn = document.createElement('button');
@@ -1741,10 +971,10 @@ function renderDashboard(data) {
     };
     metaEl.parentElement.insertBefore(btn, metaEl.nextSibling);
   }
-  WorldClock.setLocalClock(data.address.country_code || '', data.address.state || '');
-  mostrarPainelAmbiente(data.lat, data.lng, data.address);
-  loadRoadAlerts(data.lat, data.lng);
-  loadNauticAlerts(data.lat, data.lng);
+  if (window.WorldClock) WorldClock.setLocalClock(data.address.country_code || '', data.address.state || '');
+  if (typeof mostrarPainelAmbiente === 'function') mostrarPainelAmbiente(data.lat, data.lng, data.address);
+  if (typeof loadRoadAlerts === 'function') loadRoadAlerts(data.lat, data.lng);
+  if (typeof loadNauticAlerts === 'function') loadNauticAlerts(data.lat, data.lng);
   // Mapa: o ponto pesquisado, o raio analisado e as unidades de
   // seguranca mapeadas. Nao ha mais mapa de calor de ocorrencias —
   // essa base nao existe publicamente por endereco.
@@ -1915,16 +1145,17 @@ function _psgLoadScript(src) {
   });
 }
 function ensurePdfLibs() {
-  if (window.jspdf && window.html2canvas) return Promise.resolve();
+  if (window.jspdf && window.QRCode) return Promise.resolve();
   if (_psgPdfLibsPromise) return _psgPdfLibsPromise;
   _psgPdfLibsPromise = Promise.all([
-    window.jspdf ? Promise.resolve() : _psgLoadScript('/vendor/jspdf.umd.min.js?v=2.5.1'),
-    window.html2canvas ? Promise.resolve() : _psgLoadScript('/vendor/html2canvas.min.js?v=1.4.1')
+    window.jspdf ? Promise.resolve() : _psgLoadScript('/vendor/jspdf.umd.min.js'),
+    window.QRCode ? Promise.resolve() : _psgLoadScript('/vendor/qrcode.min.js')
   ]).then(function() {
-    if (!window.jspdf || !window.html2canvas) throw new Error('As bibliotecas de PDF nao inicializaram.');
-  }).catch(function(e) { _psgPdfLibsPromise = null; throw e; });
+    if (!window.jspdf || !window.QRCode) throw new Error('Não foi possível preparar o PDF. Tente novamente.');
+  }).catch(function(error) { _psgPdfLibsPromise = null; throw error; });
   return _psgPdfLibsPromise;
 }
+
 
 // Bandeiras dos estados brasileiros (Wikimedia Commons / Special:FilePath)
 var PSG_BR_STATE_FLAGS = {
@@ -2374,375 +1605,87 @@ async function _psgForcasSeguranca(lat, lng, city, stateName, countryName, count
 // captura da primeira — o arquivo saia com um protocolo e o documento
 // com outro. So e permitida UMA geracao por vez, por aba.
 var _psgPdfEmCurso = false;
-async function _doGeneratePDF() {
-  if (_psgPdfEmCurso) {
-    psgToast('O relat\u00f3rio j\u00e1 est\u00e1 sendo gerado. Aguarde a conclus\u00e3o.');
-    return;
-  }
-  _psgPdfEmCurso = true;
-  try { await _doGeneratePDFInner(); }
-  finally { _psgPdfEmCurso = false; }
-}
-
-async function _doGeneratePDFInner() {
-  // Nunca gerar relatorio com dados zerados: resumo gratuito (teaser) ou
-  // resposta vazia ganham aviso claro em vez de um PDF com zeros.
-  if (!currentData) {
-    psgToast('Faca uma consulta antes de gerar o relatorio.');
-    return;
-  }
-  if (currentData.teaser) {
-    psgToast('Para gerar o relatorio em PDF, entre ou crie sua conta gratuita e tente novamente.');
-    psgAbrirPaywall('bloqueado');
-    return;
-  }
-  if (!_psgDadosCompletos(currentData)) {
-    alert('Nao ha dados suficientes para gerar o relatorio deste endereco.\n\nFac a consulta novamente em instantes; se o problema persistir, tente um endereco proximo.');
-    return;
-  }
-  showLoading('Preparando gerador de PDF...');
-  try {
-    await ensurePdfLibs();
-  } catch (e) {
-    hideLoading();
-    alert('Nao foi possivel carregar o gerador de PDF. Verifique sua conexao e tente novamente.');
-    return;
-  }
-  var addr = currentData.address;
-  var countryCode = (addr.country_code || '').toLowerCase();
-  var countryName = addr.country || 'Brasil';
-  var city = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
-  var stateRaw = addr.state || '';
-  var stateName = PSG_BR_STATE_NAMES[_psgNorm(stateRaw)] || stateRaw;
-  var localLabel = [city, stateName].filter(Boolean).join(' - ') || countryName;
-  var now = new Date();
-  var protocol = '';
-
-  // ---- Perimetro da varredura (raio 1,5 km) ----
-  showLoading('Mapeando perimetro da varredura...');
-  var RAIO_KM = 1.5;
-  var lat = currentData.lat, lng = currentData.lng;
-  // Overpass (forcas de seguranca) em paralelo: a consulta pode demorar
-  // dezenas de segundos, entao comeca agora e e aguardada na secao 4.
-  var forcasOverpassPromise = _psgOverpassPolice(lat, lng).catch(function () { return []; });
-  var dLat = RAIO_KM / 111.32;
-  var dLng = RAIO_KM / (111.32 * Math.cos(lat * Math.PI / 180) || 1);
-  // Consulta o ponto central para identificar o bairro exato da pesquisa
-  var bairro = addr.neighborhood || '';
-  try {
-    var rc = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng + '&zoom=18&accept-language=pt');
-    if (rc.ok) {
-      var dc = await rc.json();
-      var ac = dc.address || {};
-      bairro = bairro || ac.suburb || ac.neighbourhood || ac.quarter || ac.city_district || '';
-      if (!city) { city = ac.city || ac.town || ac.municipality || city; }
-    }
-  } catch (e) {}
-  await _psgSleep(1100);
-  var lims = [
-    { id: 'n', lat: lat + dLat, lng: lng },
-    { id: 's', lat: lat - dLat, lng: lng },
-    { id: 'e', lat: lat, lng: lng + dLng },
-    { id: 'w', lat: lat, lng: lng - dLng }
-  ];
-  for (var i = 0; i < lims.length; i++) {
-    var L = lims[i];
-    var label = await _psgReverseLabel(L.lat, L.lng);
-    document.getElementById('pdf-limit-' + L.id).textContent = label || 'Ponto limite do perimetro';
-    document.getElementById('pdf-limit-' + L.id + '-coord').textContent = 'Lat ' + L.lat.toFixed(5) + ' | Lng ' + L.lng.toFixed(5);
-    if (i < lims.length - 1) await _psgSleep(1100); // respeita 1 req/s do Nominatim
-  }
-  var desc = 'A varredura parte do endereco pesquisado e se estende por 1,5 km em todas as direcoes, cobrindo '
-    + (bairro ? 'o bairro ' + bairro + ' e suas adjacencias' : 'a regiao central e suas adjacencias')
-    + (city ? ', no municipio de ' + city + (stateName ? ' (' + stateName + ')' : '') : '')
-    + '. Os limites Norte, Sul, Leste e Oeste abaixo indicam exatamente onde a analise comeca e onde termina; em pontos proximos a divisas, a varredura pode alcancar bairros ou municipios vizinhos.';
-  document.getElementById('pdf-perimeter-desc').textContent = desc;
-
-  // ---- Bandeiras ----
-  var flagImg = document.getElementById('pdf-country-flag');
-  if (countryCode) { flagImg.src = 'https://flagcdn.com/160x120/' + countryCode + '.png'; flagImg.style.display = 'block'; }
-  else { flagImg.style.display = 'none'; }
-  document.getElementById('pdf-country-name').textContent = countryName;
-  document.getElementById('pdf-state-name').textContent = stateName || 'Nao identificado';
-  document.getElementById('pdf-city-name').textContent = city || localLabel;
-
-  var stateFlagImg = document.getElementById('pdf-state-flag');
-  var stateSeal = document.getElementById('pdf-state-seal');
-  var stateFile = PSG_BR_STATE_FLAGS[_psgNorm(stateRaw)];
-  var stateUrl = '';
-  if (countryCode === 'br' && stateFile) stateUrl = await _psgResolveCommonsUrl(stateFile);
-  if (!stateUrl && stateName) stateUrl = await _psgSearchCommonsFlag(stateName, countryName, 'state');
-  if (stateUrl) {
-    stateFlagImg.style.display = 'block';
-    stateSeal.style.display = 'none';
-    stateFlagImg.onerror = function() {
-      stateFlagImg.style.display = 'none';
-      stateSeal.textContent = _psgUF(stateRaw) || 'BR';
-      stateSeal.style.display = 'flex';
-    };
-    stateFlagImg.src = stateUrl;
-  } else {
-    stateFlagImg.style.display = 'none';
-    stateSeal.textContent = _psgUF(stateRaw) || _psgInitials(stateName) || (countryCode || '--').toUpperCase();
-    stateSeal.style.display = 'flex';
-  }
-
-  var cityFlagImg = document.getElementById('pdf-city-flag');
-  var citySeal = document.getElementById('pdf-city-seal');
-  cityFlagImg.style.display = 'none';
-  citySeal.style.display = 'flex';
-  citySeal.textContent = _psgInitials(city) || '?';
-  var cityUrl = '';
-  if (countryCode === 'br' && city) {
-    var uf = _psgNorm(stateRaw).length === 2 ? stateRaw.toUpperCase() : '';
-    var candidates = ['Bandeira da cidade de ' + city + '.svg', 'Bandeira de ' + city + (uf ? ' (' + uf + ')' : '') + '.svg', 'Bandeira de ' + city + '.svg'];
-    for (var ci = 0; ci < candidates.length; ci++) {
-      cityUrl = await _psgResolveCommonsUrl(candidates[ci]);
-      if (cityUrl) break;
-    }
-  }
-  if (!cityUrl && city) cityUrl = await _psgSearchCommonsFlag(city, [stateName, countryName].filter(Boolean).join(' '), 'city');
-  if (cityUrl) {
-      cityFlagImg.onerror = function() { cityFlagImg.style.display = 'none'; citySeal.style.display = 'flex'; };
-      cityFlagImg.onload = function() {
-        if (cityFlagImg.naturalWidth > 0) { cityFlagImg.style.display = 'block'; citySeal.style.display = 'none'; }
-      };
-      cityFlagImg.src = cityUrl;
-  }
-
-  // ---- Identificacao, emissao e local ----
-  var emittedStr = now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  document.getElementById('pdf-emitted').textContent = emittedStr;
-  document.getElementById('pdf-emitted-2').textContent = emittedStr;
-  var mesesExtenso = ['janeiro','fevereiro','mar\u00e7o','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  var cidadeData = city || stateName || countryName;
-  document.getElementById('pdf-dateline').textContent = cidadeData + ', ' + now.getDate() + ' de ' + mesesExtenso[now.getMonth()] + ' de ' + now.getFullYear();
-  // Microtexto recebe o protocolo oficial do servidor apos o registro.
-  // ---- CEP: endereco e ponto central usam a MESMA fonte (addr.cep) ----
-  // O nome devolvido pelo Nominatim pode embutir um CEP divergente do real;
-  // ele e removido e o CEP autoritativo (ViaCEP / ponto central) e usado.
-  var cepFinal = String(addr.cep || '').trim();
-  var addrText = String(addr.fullAddress || '');
-  var mCep = addrText.match(/\b\d{5}-?\d{3}\b/);
-  if (!cepFinal && mCep) cepFinal = mCep[0];
-  if (cepFinal && /^\d{8}$/.test(cepFinal)) cepFinal = cepFinal.slice(0, 5) + '-' + cepFinal.slice(5);
-  addrText = addrText.replace(/\s*[,\u2014-]?\s*\b\d{5}-?\d{3}\b/g, '').replace(/\s*,\s*,+/g, ', ').replace(/\s*,\s*$/, '').trim();
-  if (cepFinal) addrText += ' \u2014 CEP ' + cepFinal;
-  document.getElementById('pdf-address').textContent = addrText;
-  document.getElementById('pdf-coords').textContent = 'Ponto central: Lat ' + lat.toFixed(5) + ' | Lng ' + lng.toFixed(5) + (cepFinal ? ' | CEP ' + cepFinal : '');
-
-  // Registra o protocolo assinado no servidor e gera QR somente apos sucesso.
-  // Assim nao se emite PDF com identificador falso ou sem verificacao online.
-  showLoading('Registrando protocolo de autenticidade...');
-  var regResp = null;
-  var regJson = {};
-  try {
-    regResp = await fetch('/api/relatorios', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({ endereco: addrText, cidade: city, estado: stateName, pais: countryName })
-    });
-    regJson = await regResp.json();
-  } catch (e) {}
-  if (!regResp || !regResp.ok || !regJson.ok || !regJson.protocolo) {
-    document.getElementById('pdf-report').style.left = '-9999px';
-    hideLoading();
-    alert((regJson && regJson.error) || 'Nao foi possivel registrar o protocolo de verificacao. Confira sua conexao e entre na sua conta antes de gerar o PDF.');
-    return;
-  }
-  protocol = regJson.protocolo;
-  document.getElementById('pdf-protocol').textContent = protocol;
-  document.getElementById('pdf-protocol-2').textContent = protocol;
-  var qrData = 'https://portalsegurancaglobal.com.br' + regJson.url;
-  document.getElementById('pdf-qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=4&color=12-23-53&data=' + encodeURIComponent(qrData);
-  var microStr = 'PORTAL SEGURANCA GLOBAL \u2022 DOCUMENTO DE ANALISE DE SEGURANCA \u2022 ' + protocol + ' \u2022 EMISSAO ' + emittedStr + ' \u2022 ';
-  document.getElementById('pdf-micro-top').textContent = microStr + microStr + microStr;
-  document.getElementById('pdf-micro-bot').textContent = microStr + microStr + microStr;
-  document.getElementById('pdf-period').textContent = (currentData.fonte && currentData.fonte.nome ? currentData.fonte.nome : 'sem dado') +
-    (currentData.fonte && currentData.fonte.coletadoEm ? ' \u2014 coleta de ' + currentData.fonte.coletadoEm : '');
-
-  // ---- Forcas de seguranca: delegacia e batalhao mais proximos ----
-  // A consulta ao Overpass comeca em paralelo logo no inicio do _doGeneratePDF
-  // (var forcasOverpassPromise) porque pode levar dezenas de segundos.
-  showLoading('Localizando forcas de seguranca proximas...');
-  await _psgForcasSeguranca(lat, lng, city, stateName, countryName, countryCode, forcasOverpassPromise);
-  var indPdf = currentData.indice || {};
-  var valorPdf = indPdf.valor;
-  document.getElementById('pdf-score').textContent = valorPdf == null ? 's/d' : valorPdf;
-  document.getElementById('pdf-score-label').textContent = 'Indice de Contexto Urbano - ' +
-    (valorPdf == null ? 'SEM DADO' : String(indPdf.faixa || '').toUpperCase() + (indPdf.parcial ? ' (PARCIAL)' : ''));
-  var dimsPdf = indPdf.dimensoes || {};
-  function notaPdf(v) { return v == null ? 'sem dado' : v + '/100'; }
-  document.getElementById('pdf-serv').textContent = notaPdf(dimsPdf.servicos);
-  document.getElementById('pdf-mob').textContent = notaPdf(dimsPdf.mobilidade);
-  document.getElementById('pdf-seg').textContent = notaPdf(dimsPdf.seguranca);
-  function invPdf(campo) { var it = (currentData.inventario || {})[campo]; return (it && it.n != null) ? it.n : 'sem dado'; }
-  document.getElementById('pdf-inv-escolas').textContent = invPdf('escolas');
-  document.getElementById('pdf-inv-saude').textContent = invPdf('saude');
-  document.getElementById('pdf-inv-policia').textContent = invPdf('unidadesPoliciais');
-  document.getElementById('pdf-inv-transporte').textContent = invPdf('pontosOnibus');
-  document.getElementById('pdf-inv-comercio').textContent = invPdf('comercios');
-  document.getElementById('pdf-inv-cameras').textContent = invPdf('cameras');
-  var invFonteEl = document.getElementById('pdf-inv-fonte');
-  if (invFonteEl) {
-    invFonteEl.textContent = _psgFonteTexto(currentData) +
-      '. Contagens de equipamentos mapeados; onde a fonte publica nao tem o dado o campo informa "sem dado". Nao ha estatistica de criminalidade por endereco.';
-  }
-
-  // ---- Avisos nauticos (secao 6 do relatorio) ----
-  var nautStatusEl = document.getElementById('pdf-nautic-status');
-  var nautDetailsEl = document.getElementById('pdf-nautic-details');
-  if (nautStatusEl && nautDetailsEl) {
-    var naut = currentNautic;
-    if (!naut || (!naut.temAgua && !naut.mar && !naut.aguaQuery)) {
-      nautStatusEl.textContent = 'Nenhum corpo d\u2019\u00e1gua relevante identificado num raio de 4 km';
-      nautDetailsEl.textContent = 'A varredura n\u00e1utica n\u00e3o encontrou rios, mares, ba\u00edas ou lagos no per\u00edmetro analisado. N\u00e3o h\u00e1 avisos n\u00e1uticos aplic\u00e1veis a este endere\u00e7o.';
-    } else {
-      var partes = [];
-      if (naut.temAgua) {
-        var lista = naut.aguas.map(function(a) {
-          return nauticNomeLabel(a) + ' (' + a.d.toFixed(1).replace('.', ',') + ' km)';
-        }).join('; ');
-        partes.push('Corpos d\u2019\u00e1gua num raio de 4 km: ' + lista + '.');
-      } else {
-        partes.push('O local consultado \u00e9 um ambiente aqu\u00e1tico.');
-      }
-      var tituloNaut = 'Aviso n\u00e1utico';
-      if (naut.mar && typeof naut.mar.wave_height === 'number') {
-        var onda = naut.mar.wave_height;
-        var cond = 'ondas de ' + onda.toFixed(1).replace('.', ',') + ' m';
-        if (naut.mar.swell_wave_height != null) cond += ', ondula\u00e7\u00e3o de ' + naut.mar.swell_wave_height.toFixed(1).replace('.', ',') + ' m';
-        if (naut.mar.sea_surface_temperature != null) cond += ', \u00e1gua a ' + naut.mar.sea_surface_temperature.toFixed(0) + '\u00b0C';
-        partes.push('Condi\u00e7\u00f5es do mar no momento da emiss\u00e3o: ' + cond + '.');
-        if (onda < 1) { tituloNaut = 'MAR CALMO'; partes.push('Condi\u00e7\u00f5es adequadas para banho e navega\u00e7\u00e3o com os cuidados normais.'); }
-        else if (onda < 2) { tituloNaut = 'MAR AGITADO'; partes.push('Cautela: banhistas devem respeitar as bandeiras dos salva-vidas e pequenas embarca\u00e7\u00f5es devem redobrar a aten\u00e7\u00e3o.'); }
-        else { tituloNaut = 'MAR PERIGOSO'; partes.push('Ondas altas: banho e navega\u00e7\u00e3o N\u00c3O s\u00e3o recomendados. Aguarde a melhoria das condi\u00e7\u00f5es.'); }
-      } else {
-        tituloNaut = 'Ambiente aqu\u00e1tico continental';
-        partes.push('Aten\u00e7\u00e3o a correnteza, enchentes e margens alagadas. Consulte as autoridades locais antes de atividades no local.');
-      }
-      nautStatusEl.textContent = tituloNaut;
-      nautDetailsEl.textContent = partes.join(' ');
-    }
-  }
-
-  // ---- Renderiza com todas as imagens carregadas ----
-  showLoading('Gerando relatorio PDF...');
-  try {
-    var reportEl = document.getElementById('pdf-report');
-    var imgs = reportEl.querySelectorAll('img');
-    await Promise.all(Array.prototype.map.call(imgs, _psgWaitImg));
-    reportEl.style.left = '0';
-    const canvas = await html2canvas(reportEl, { scale: 2, useCORS: true, backgroundColor: '#ffffff', imageTimeout: 15000 });
-    reportEl.style.left = '-9999px';
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageHmm = pdf.internal.pageSize.getHeight();
-    // MARGEM INFERIOR: deixa 10mm livres em cada pagina para a moldura,
-    // o rodape (protocolo/pagina) e o numero de serie nao colidirem com o texto
-    const pageContentHmm = pageHmm - 10;
-    const pxPerPage = Math.floor(canvas.width * pageContentHmm / pageW);
-    // CORTE INTELIGENTE: detecta faixas de linhas em branco (espaco entre
-    // paragrafos/secoes) para nunca cortar uma linha de texto no meio.
-    const srcCtx = canvas.getContext('2d');
-    function rowIsBlank(y) {
-      if (y < 0 || y >= canvas.height) return false;
-      try {
-        const row = srcCtx.getImageData(0, y, canvas.width, 1).data;
-        for (let x = 0; x < row.length; x += 4) {
-          if (row[x] < 246 || row[x + 1] < 246 || row[x + 2] < 246) return false;
-        }
-        return true;
-      } catch (e) { return false; }
-    }
-    function findSafeCut(ideal) {
-      // Sobe ate 150px (75px CSS) procurando uma faixa branca de 8px
-      for (let y = ideal - 2; y > Math.max(0, ideal - 150); y -= 2) {
-        if (rowIsBlank(y) && rowIsBlank(y - 2) && rowIsBlank(y - 4) && rowIsBlank(y - 6) && rowIsBlank(y - 8)) {
-          return y;
-        }
-      }
-      return ideal;
-    }
-    // Fatia o relatorio em paginas
-    const slices = [];
-    let pos = 0;
-    while (pos < canvas.height) {
-      let sliceH = Math.min(pxPerPage, canvas.height - pos);
-      if (pos + sliceH < canvas.height) {
-        // Nao e a ultima pagina: ajusta o corte para uma faixa em branco
-        const safe = findSafeCut(pos + sliceH);
-        if (safe > pos + 40) sliceH = safe - pos;
-      }
-      const pageCanvas = document.createElement('canvas');
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = sliceH;
-      const ctx = pageCanvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-      ctx.drawImage(canvas, 0, pos, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-      slices.push({ data: pageCanvas.toDataURL('image/jpeg', .95), hMm: sliceH * pageW / canvas.width });
-      pos += sliceH;
-    }
-    // Monta o documento com moldura e rodape de pagina
-    var microLine = microStr + microStr; // microtexto carimbado por pagina
-    for (let p = 0; p < slices.length; p++) {
-      if (p > 0) pdf.addPage();
-      pdf.addImage(slices[p].data, 'JPEG', 0, 0, pageW, slices[p].hMm);
-      // Moldura do documento
-      pdf.setDrawColor(201, 162, 39);
-      pdf.setLineWidth(0.7);
-      pdf.rect(5, 5, pageW - 10, pageHmm - 10);
-      pdf.setDrawColor(12, 23, 53);
-      pdf.setLineWidth(0.25);
-      pdf.rect(6.5, 6.5, pageW - 13, pageHmm - 13);
-      // Marcas de canto (ouro)
-      pdf.setFillColor(201, 162, 39);
-      pdf.rect(7, 7, 2.2, 2.2, 'F');
-      pdf.rect(pageW - 9.2, 7, 2.2, 2.2, 'F');
-      pdf.rect(7, pageHmm - 9.2, 2.2, 2.2, 'F');
-      pdf.rect(pageW - 9.2, pageHmm - 9.2, 2.2, 2.2, 'F');
-      // Microtexto de seguranca (fonte minÃºscula, legÃ­vel apenas com lupa)
-      pdf.setFont('courier', 'normal');
-      pdf.setFontSize(2.8);
-      pdf.setTextColor(26, 58, 110);
-      pdf.text(microLine, pageW / 2, 4.2, { align: 'center' });
-      pdf.text(microLine, pageW / 2, pageHmm - 2.6, { align: 'center' });
-      // Numero de serie na lateral (vermelho, como em cedulas)
-      // Usa o protocolo oficial do servidor; nunca chama variavel inexistente.
-      var serial = protocol;
-      pdf.setFont('courier', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(138, 31, 31);
-      pdf.text(serial, 8.2, pageHmm - 60, { angle: 90 });
-      pdf.text(serial, pageW - 5.2, 60, { angle: 90 });
-      // Rodape de pagina
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(7.5);
-      pdf.setTextColor(110, 110, 110);
-      pdf.text('Protocolo ' + protocol + '  |  Pagina ' + (p + 1) + ' de ' + slices.length + '  |  portalsegurancaglobal.com.br  |  Documento gerado eletronicamente', pageW / 2, pageHmm - 3.2, { align: 'center' });
-    }
-    var fileName = 'PortalSegurancaGlobal_Relatorio_' + protocol + '.pdf';
-    var pdfBlob = pdf.output('blob');
-    hideLoading();
-    // Download direto gratuito (sem paywall)
-    var url = URL.createObjectURL(pdfBlob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
-  } catch (err) { hideLoading(); alert('Erro ao gerar PDF: ' + err.message); }
-}
-
 async function generatePDF() {
-  if (!currentData) return alert('Faca uma pesquisa primeiro.');
-  if (!(await psgExigirConta({ kind: 'coords', lat: currentData.lat, lng: currentData.lng, addressData: currentData.address, makePdf: true }))) return;
-  _doGeneratePDF();
+  if (!currentData || currentData.semDado) { psgMostrarErro('Conclua uma consulta antes de gerar o PDF.'); return; }
+  var button = document.getElementById('btn-pdf');
+  button.disabled = true;
+  showLoading('Registrando o protocolo e preparando seu PDF...');
+  try {
+    var d = currentData, e = d.address || {}, inv = d.inventario || {}, ind = d.indice || {};
+    var report = await registrarProtocolo(d);
+    var protocol = report.protocolo, issued = report.emissao;
+    var verification = location.origin + '/verificar/' + encodeURIComponent(protocol);
+    await ensurePdfLibs();
+    var qr = await QRCode.toDataURL(verification, { width: 256, margin: 1, errorCorrectionLevel: 'M' });
+    var pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    pdf.setProperties({ title: 'Relatório ' + protocol, subject: e.fullAddress, author: 'Portal Segurança Global' });
+    pdf.setTextColor(15, 35, 65);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(18);
+    pdf.text('Portal Segurança Global', 18, 22);
+    pdf.setFontSize(14); pdf.text('Relatório de contexto urbano', 18, 31);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+    pdf.text('Documento informativo. Não é certidão oficial de criminalidade.', 18, 38);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.text('Local consultado', 18, 53);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(11);
+    pdf.text(pdf.splitTextToSize(e.fullAddress || 'Endereço não informado', 118), 18, 61);
+    var country = [e.city || e.cityNorm, e.state, e.country].filter(Boolean).join(', ');
+    pdf.text(pdf.splitTextToSize(country || 'País não informado', 118), 18, 77);
+    pdf.text('Coordenadas: ' + e.lat + ', ' + e.lng, 18, 89);
+    pdf.text('CEP: ' + (e.cep || 'não informado pela fonte'), 18, 96);
+    pdf.setFont('helvetica', 'bold'); pdf.text('Índice de contexto urbano: ' + ind.valor + '/100', 18, 110);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+    pdf.text(pdf.splitTextToSize('Classificação: ' + (ind.faixa || 'Não informada') + '. O índice mede a presença de recursos urbanos mapeados; não mede criminalidade nem garante segurança.', 118), 18, 117);
+    pdf.addImage(qr, 'PNG', 145, 47, 44, 44);
+    pdf.setFontSize(9); pdf.text('QR de verificação', 151, 96);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11);
+    pdf.text(pdf.splitTextToSize('Protocolo: ' + protocol, 170), 18, 139);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text('Emissão: ' + new Date(issued).toLocaleString('pt-BR'), 18, 147);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12); pdf.text('Dados reais usados nesta consulta', 18, 165);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+    var rows = [
+      ['Escolas e creches', inv.escolas], ['Unidades de saúde', inv.saude],
+      ['Unidades policiais', inv.unidadesPoliciais], ['Pontos de ônibus', inv.pontosOnibus],
+      ['Comércios', inv.comercios], ['Câmeras mapeadas', inv.cameras]
+    ];
+    var y = 174;
+    rows.forEach(function(row) {
+      var value = row[1] && Number.isFinite(row[1].n) ? row[1].n : 'Não informado';
+      pdf.text(row[0] + ': ' + value, 22, y);
+      y += 7;
+    });
+    pdf.setFontSize(9);
+    var fonteEntorno = d.fonte && d.fonte.nome ? d.fonte.nome : 'OpenStreetMap';
+    var coletaEntorno = d.fonte && d.fonte.coletadoEm ? d.fonte.coletadoEm : 'não informada';
+    pdf.text(pdf.splitTextToSize('Fonte do endereço: ' + (e.fonte || 'OpenStreetMap/Nominatim') + '. Fonte do entorno: ' + fonteEntorno + '. Coleta: ' + coletaEntorno + '. Cobertura colaborativa; ausência de registros não significa ausência de serviços.', 170), 18, 220);
+    pdf.addPage();
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14); pdf.text('Critérios, limites e verificação', 18, 22);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+    var pillars = ind.dimensoes || {};
+    var explanation = [
+      'Índice de contexto urbano: ' + ind.valor + '/100.',
+      'Serviços e comércio: ' + (pillars.servicos == null ? 'não informado' : pillars.servicos + '/100') + '.',
+      'Mobilidade e transporte: ' + (pillars.mobilidade == null ? 'não informado' : pillars.mobilidade + '/100') + '.',
+      'Segurança e emergência (presença de serviços mapeados): ' + (pillars.seguranca == null ? 'não informado' : pillars.seguranca + '/100') + '.',
+      '',
+      'Este relatório não usa dados pessoais, CPF, antecedentes criminais ou ocorrências policiais. O índice não é estatística oficial de crimes e não deve ser usado para discriminar pessoas ou locais.',
+      '',
+      'Verifique o documento pelo endereço abaixo. O protocolo e os dados apresentados na verificação devem corresponder aos deste PDF.',
+      verification
+    ];
+    pdf.text(pdf.splitTextToSize(explanation.join('\n'), 170), 18, 35);
+    var pages = pdf.getNumberOfPages();
+    for (var i = 1; i <= pages; i++) {
+      pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(80, 80, 80);
+      pdf.text(protocol + ' · Página ' + i + ' de ' + pages + ' · portalsegurancaglobal.com.br', 18, 288);
+    }
+    pdf.save('relatorio-' + protocol + '.pdf');
+    psgToast('PDF da consulta gerado com protocolo ' + protocol + '.');
+  } catch (error) {
+    psgMostrarErro('Não foi possível gerar o PDF: ' + error.message + ' Tente novamente.');
+  } finally { hideLoading(); button.disabled = false; }
 }
+
 
 // ============================================================
 // SHARE â€” painel de compartilhamento em redes sociais
@@ -3211,160 +2154,6 @@ function showTermsModal() { var el = document.getElementById('terms-overlay'); e
 })();
 
 // ============================================================
-// NEWSLETTER AJAX â€” mostra se a pessoa conseguiu ou nao se inscrever
-// ============================================================
-(function() {
-  function initNewsletter() {
-    var form = document.getElementById('nl-form');
-    if (!form) return;
-    var msg = document.getElementById('nl-msg');
-    var btn = document.getElementById('nl-btn');
-    function show(kind, html) {
-      if (!msg) return;
-      var cores = {
-        ok:  'border:1px solid rgba(34,197,94,.4);background:rgba(34,197,94,.12);color:#4ade80;',
-        err: 'border:1px solid rgba(239,68,68,.4);background:rgba(239,68,68,.12);color:#f87171;',
-        load:'border:1px solid rgba(59,130,246,.4);background:rgba(59,130,246,.12);color:#93c5fd;'
-      };
-      msg.style.cssText = 'display:block;margin:.8rem auto 0;max-width:420px;padding:.8rem 1rem;border-radius:10px;font-size:.85rem;font-weight:600;line-height:1.5;text-align:center;' + (cores[kind] || '');
-      msg.innerHTML = html;
-    }
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      var input = form.querySelector('input[name=email]');
-      var email = (input && input.value || '').trim();
-      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
-        show('err', '&#10060; <b>N&atilde;o foi poss&iacute;vel inscrever:</b> digite um e-mail v&aacute;lido (ex.: nome@email.com).');
-        if (input) { try { input.focus(); } catch (err) {} }
-        return;
-      }
-      if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
-      show('load', '&#8987; Enviando sua inscri&ccedil;&atilde;o...');
-      fetch('https://formsubmit.co/ajax/gersonfer007@hotmail.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          _subject: 'Novo inscrito na newsletter - Portal Seguran\u00e7a Global',
-          _template: 'table',
-          _captcha: 'false',
-          email: email
-        })
-      })
-        .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function(j) {
-          if (j && (j.success === 'true' || j.success === true)) {
-            form.reset();
-            show('ok', '&#9989; <b>Inscri&ccedil;&atilde;o realizada com sucesso!</b> Voc&ecirc; receber&aacute; as pr&oacute;ximas novidades de seguran&ccedil;a por e-mail.');
-          } else {
-            show('err', '&#10060; <b>N&atilde;o foi poss&iacute;vel concluir a inscri&ccedil;&atilde;o.</b> O servi&ccedil;o de e-mail pode estar em ativa&ccedil;&atilde;o &mdash; tente novamente em alguns minutos.');
-          }
-        })
-        .catch(function() {
-          show('err', '&#10060; <b>Falha na inscri&ccedil;&atilde;o.</b> Sem conex&atilde;o com o servi&ccedil;o agora. Tente novamente em instantes.');
-        })
-        .finally(function() {
-          if (btn) { btn.disabled = false; btn.textContent = 'Inscrever-se'; }
-        });
-    });
-  }
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initNewsletter); }
-  else { initNewsletter(); }
-})();
-
-// ============================================================
-// NEWSLETTER â€” mensagem de sucesso ao voltar com ?inscrito=1
-// ============================================================
-(function() {
-  function showSubscriptionOk() {
-    var ok = false;
-    try { ok = new URLSearchParams(window.location.search).get('inscrito') === '1'; } catch (e) { return; }
-    if (!ok) return;
-    var box = document.querySelector('.nl-box');
-    if (!box) return;
-    var msg = document.createElement('div');
-    msg.className = 'nl-ok';
-    msg.setAttribute('role', 'status');
-    msg.innerHTML = '&#9989; Inscri&ccedil;&atilde;o recebida! Voc&ecirc; receber&aacute; as pr&oacute;ximas novidades por e-mail.';
-    msg.style.cssText = 'margin:1rem auto 0;max-width:420px;padding:.8rem 1rem;border-radius:10px;border:1px solid rgba(34,197,94,.4);background:rgba(34,197,94,.12);color:#4ade80;font-size:.85rem;font-weight:600;';
-    box.appendChild(msg);
-    if (box.scrollIntoView) { try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
-  }
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', showSubscriptionOk); }
-  else { showSubscriptionOk(); }
-})();
-
-// ============================================================
-// MODAL DE ORCAMENTO â€” banner "Proteja sua Familia"
-// ============================================================
-(function() {
-  function initOrcamento() {
-    var overlay = document.getElementById('orc-overlay');
-    var form = document.getElementById('orc-form');
-    var openBtn = document.getElementById('open-orcamento');
-    if (!overlay || !form) return;
-
-    function open() {
-      overlay.classList.add('active');
-      var first = document.getElementById('orc-nome');
-      if (first) setTimeout(function() { try { first.focus(); } catch (e) {} }, 120);
-    }
-    function close() { overlay.classList.remove('active'); }
-    function showMsg(kind, text) {
-      var m = document.getElementById('orc-msg');
-      if (!m) return;
-      m.className = 'orc-msg ' + kind;
-      m.textContent = text;
-    }
-
-    if (openBtn) openBtn.addEventListener('click', open);
-    var closeBtn = document.getElementById('orc-close');
-    var cancelBtn = document.getElementById('orc-cancel');
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    if (cancelBtn) cancelBtn.addEventListener('click', close);
-    overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
-    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close(); });
-
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      var nome = (document.getElementById('orc-nome') || {}).value || '';
-      var contato = (document.getElementById('orc-contato') || {}).value || '';
-      if (!nome.trim() || !contato.trim()) {
-        showMsg('err', 'Preencha seu nome e um contato (e-mail ou WhatsApp).');
-        return;
-      }
-      var sendBtn = document.getElementById('orc-send');
-      if (sendBtn) sendBtn.disabled = true;
-      showMsg('', '');
-      var payload = {
-        _subject: 'Pedido de orcamento - Portal Seguranca Global',
-        _template: 'table',
-        nome: nome.trim(),
-        contato: contato.trim(),
-        cidade: (document.getElementById('orc-cidade') || {}).value || '-',
-        servico: (document.getElementById('orc-servico') || {}).value || '-',
-        mensagem: (document.getElementById('orc-msg-field') || {}).value || '-'
-      };
-      fetch('https://formsubmit.co/ajax/gersonfer007@hotmail.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-        .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function() {
-          form.reset();
-          showMsg('ok', 'Pedido enviado com sucesso! Retornaremos o contato em breve.');
-        })
-        .catch(function() {
-          showMsg('err', 'Nao foi possivel enviar agora. Tente novamente em instantes ou escreva para gersonfer007@hotmail.com');
-        })
-        .finally(function() { if (sendBtn) sendBtn.disabled = false; });
-    });
-  }
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initOrcamento); }
-  else { initOrcamento(); }
-})();
-
-// ============================================================
 // AUTO-UPDATE â€” o portal se atualiza sozinho quando ha nova versao
 // Verifica a cada 10 minutos se o app.js mudou no servidor;
 // se sim, recarrega preservando a ultima busca do usuario.
@@ -3394,583 +2183,131 @@ function showTermsModal() { var el = document.getElementById('terms-overlay'); e
 })();
 
 // ============================================================
-// GPS DE ESTRADAS — rota (OSRM) + navegacao guiada por voz
-// Origem: local analisado, texto livre ou geolocalizacao.
-// Destino: texto geocodificado via Nominatim.
+// GPS DE ESTRADAS — origem manual ou consentida, sem armazenamento
 // ============================================================
 (function() {
-  var overlay, origemInput, destinoInput, summaryEl, stepsEl, statusEl;
-  var traceBtn, navStartBtn, navStopBtn, soundBtn;
-  var route = null;            // { coords:[[lat,lng]], steps:[], distance, duration }
-  var origemFix = null;        // {lat,lng} quando origem = minha localizacao
-  var gpsRouteLayer = null, gpsPosMarker = null;
-  var watchId = null, soundOn = true;
-  var spokenSteps = {}, navStepIdx = 0, stepLis = [];
-  var hazards = [];             // radares/cameras/pedagios na rota
-  var gpsHazardLayer = null;
-  var summaryBase = '';
-  var hazardsFailed = false;    // true quando o Overpass nao respondeu
-
+  var map, routeLayer, markers, positionMarker, watchId = null;
+  var lastRoute = null, gpsPosition = null, soundOn = true, calculating = false;
   function el(id) { return document.getElementById(id); }
-  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-
-  function status(kind, html) {
-    if (!statusEl) return;
-    statusEl.className = 'gps-status ' + kind;
-    statusEl.innerHTML = html;
+  function status(message, error) {
+    var box = el('gps-status');
+    box.textContent = message || '';
+    box.className = 'gps-status' + (error ? ' error' : '');
+    box.style.color = error ? '#fecaca' : '#a8c1e8';
   }
-
-  function fmtDist(m) {
-    if (!isFinite(m)) return '-';
-    if (m < 1000) return Math.max(1, Math.round(m)) + ' m';
-    return (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km';
+  function distance(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+  function duration(s) { var min = Math.round(s / 60); return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; }
+  function instruction(step) {
+    var m = step.maneuver || {}, type = m.type || '', mod = m.modifier || '';
+    var side = /left/.test(mod) ? 'à esquerda' : /right/.test(mod) ? 'à direita' : '';
+    var names = { depart: 'Siga em frente', arrive: 'Você chegou ao destino', turn: 'Vire ' + side, continue: 'Continue', 'new name': 'Continue', merge: 'Entre na via', 'on ramp': 'Pegue o acesso', 'off ramp': 'Pegue a saída', fork: 'Mantenha-se ' + side, roundabout: 'Na rotatória, siga a saída indicada', rotary: 'Na rotatória, siga a saída indicada' };
+    return (names[type] || 'Siga pela via') + (step.name ? ' — ' + step.name : '');
   }
-  function fmtDur(s) {
-    var min = Math.round(s / 60);
-    if (min < 60) return min + ' min';
-    var h = Math.floor(min / 60), m = min % 60;
-    return h + ' h' + (m ? ' ' + m + ' min' : '');
+  function showMap() {
+    if (!window.L) { status('O mapa não pôde ser carregado. Recarregue a página e tente novamente.', true); return; }
+    if (!map) {
+      map = L.map('gps-map', { zoomControl: true }).setView([-23.5617, -46.6559], 12);
+      var tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+      tiles.on('tileerror', function() { status('As ruas do mapa não carregaram. Verifique a internet e tente novamente; a rota e as instruções continuam disponíveis.', true); });
+      routeLayer = L.layerGroup().addTo(map);
+      markers = L.layerGroup().addTo(map);
+    }
+    setTimeout(function() { map.invalidateSize(); }, 100);
   }
-
-  function speak(txt) {
-    if (!soundOn || !('speechSynthesis' in window)) return;
+  window.openGpsModal = function() {
+    el('gps-overlay').classList.add('active');
+    document.body.style.overflow = 'hidden';
+    if (currentData && currentData.address && currentData.address.fullAddress && !el('gps-origin-input').value) el('gps-origin-input').value = currentData.address.fullAddress;
+    showMap();
+  };
+  window.closeGpsModal = function() {
+    window.gpsStopNav();
+    el('gps-overlay').classList.remove('active');
+    document.body.style.overflow = '';
+  };
+  window.gpsSetOrigin = function(mode) {
+    el('gps-origin').value = mode;
+    el('gps-origin-input').disabled = mode !== 'manual';
+    el('gps-origin-current').style.display = mode === 'current' ? '' : 'none';
+    if (mode === 'current') el('gps-origin-input').value = currentData && currentData.address ? currentData.address.fullAddress : '';
+    if (mode === 'gps') {
+      el('gps-origin-input').value = '';
+      if (!navigator.geolocation) { status('Localização não disponível. Digite a origem manualmente.', true); window.gpsSetOrigin('manual'); return; }
+      status('Aguardando sua autorização de localização...');
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        gpsPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        el('gps-origin-input').value = 'Localização autorizada para esta rota';
+        status('Localização obtida. Ela será usada somente nesta rota.');
+      }, function() {
+        status('Localização negada ou indisponível. Digite a origem manualmente.', true);
+        window.gpsSetOrigin('manual');
+        el('gps-origin-input').focus();
+      }, { timeout: 12000, maximumAge: 60000, enableHighAccuracy: false });
+    }
+  };
+  window.gpsCalculate = async function() {
+    if (calculating) return;
+    var mode = el('gps-origin').value, origin = el('gps-origin-input').value.trim(), dest = el('gps-dest-input').value.trim();
+    if (mode === 'manual' && !origin) { status('Digite o endereço de origem.', true); el('gps-origin-input').focus(); return; }
+    if (mode === 'current' && !currentData) { status('Faça uma consulta ou escolha "Digitar endereço" para informar a origem.', true); return; }
+    if (mode === 'gps' && !gpsPosition) { status('Autorize a localização ou escolha "Digitar endereço".', true); return; }
+    if (!dest) { status('Digite o destino.', true); el('gps-dest-input').focus(); return; }
+    calculating = true;
+    el('gps-calculate').disabled = true;
+    status('Calculando a rota e reconhecendo os endereços...');
+    el('gps-summary').classList.remove('show');
+    el('gps-steps').style.display = 'none';
+    var controller = new AbortController(), timer = setTimeout(function() { controller.abort(); }, 45000);
     try {
-      var u = new SpeechSynthesisUtterance(txt);
-      u.lang = 'pt-BR'; u.rate = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
-
-  function haversine(a, b) {
-    var R = 6371000, rad = Math.PI / 180;
-    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
-  }
-
-  // Traducao das manobras do OSRM para portugues do Brasil
-  function maneuverText(step) {
-    var m = (step && step.maneuver) || {};
-    var type = m.type || '', mod = m.modifier || '';
-    var via = step.name ? ' pela ' + step.name : (step.ref ? ' pela ' + step.ref : '');
-    var side = '';
-    if (mod.indexOf('left') > -1) side = 'a esquerda';
-    else if (mod.indexOf('right') > -1) side = 'a direita';
-    switch (type) {
-      case 'depart': return 'Siga' + (step.name ? ' pela ' + step.name : ' em frente');
-      case 'arrive': return 'Voce chegou ao destino';
-      case 'turn':
-        if (mod === 'uturn') return 'Faca o retorno';
-        if (mod === 'sharp left') return 'Vire acentuadamente a esquerda' + via;
-        if (mod === 'sharp right') return 'Vire acentuadamente a direita' + via;
-        if (mod === 'slight left') return 'Mantenha-se a esquerda' + via;
-        if (mod === 'slight right') return 'Mantenha-se a direita' + via;
-        return 'Vire ' + side + via;
-      case 'new name':
-      case 'continue': return 'Continue' + (step.name ? ' pela ' + step.name : ' em frente');
-      case 'merge': return 'Entre' + (side ? ' a ' + side : '') + via;
-      case 'on ramp': return 'Pegue o acesso' + (side ? ' a ' + side : '') + via;
-      case 'off ramp': return 'Pegue a saida' + (side ? ' a ' + side : '') + via;
-      case 'fork': return 'Mantenha-se ' + (side ? 'a ' + side : 'em frente') + ' na bifurcacao' + via;
-      case 'end of road': return 'No fim da via, vire ' + side + via;
-      case 'roundabout':
-      case 'rotary': return 'Entre na rotatoria' + (m.exit ? ' e saia na ' + m.exit + 'a saida' : '') + via;
-      case 'roundabout turn': return 'Na rotatoria, saia e vire ' + side + via;
-      case 'exit roundabout':
-      case 'exit rotary': return 'Saira da rotatoria' + via;
-      default: return 'Continue' + (step.name ? ' pela ' + step.name : ' em frente');
-    }
-  }
-
-  function openGps(auto) {
-    if (!overlay) return;
-    overlay.classList.add('active');
-    // Pre-preenche a origem com o local analisado (ou a busca atual)
-    if (!origemInput.value) {
-      var startTxt = '';
-      try {
-        if (typeof currentData !== 'undefined' && currentData && currentData.address) {
-          var A = currentData.address;
-          startTxt = [A.street || A.neighborhood, A.city, A.state, A.country].filter(Boolean).join(', ');
-        }
-      } catch (e) {}
-      if (!startTxt) {
-        try { startTxt = (el('search-input') || {}).value || ''; } catch (e) {}
-      }
-      if (startTxt) origemInput.value = startTxt;
-    }
-    // Pre-preenche o destino com a busca atual (se nao for igual a origem)
-    if (!destinoInput.value) {
-      try {
-        var q = (el('search-input') || {}).value || '';
-        if (q && q !== origemInput.value) destinoInput.value = q;
-      } catch (e) {}
-    }
-    // Entrada rapida: sem origem conhecida, jah pede a localizacao do GPS
-    if (auto && !origemInput.value && navigator.geolocation) {
-      useMyLocation();
-    }
-    try { setTimeout(function() { (destinoInput.value ? destinoInput : origemInput).focus(); }, 150); } catch (e) {}
-  }
-
-  function closeGps() {
-    if (!overlay) return;
-    stopNav();
-    overlay.classList.remove('active');
-  }
-
-  function useMyLocation() {
-    if (!navigator.geolocation) {
-      status('err', 'Seu navegador nao suporta geolocalizacao.');
-      return;
-    }
-    status('info', 'Obtendo sua localizacao pelo GPS...');
-    navigator.geolocation.getCurrentPosition(function(pos) {
-      origemFix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      origemInput.value = 'Minha localizacao (GPS)';
-      status('ok', 'Localizacao detectada! Agora escreva o destino e tracar a rota.');
-    }, function() {
-      status('err', 'Nao foi possivel obter sua localizacao. Verifique se o GPS esta ativo e se o navegador tem permissao.');
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
-  }
-
-  async function traceRoute() {
-    var oq = (origemInput.value || '').trim();
-    var dq = (destinoInput.value || '').trim();
-    if (!oq || !dq) {
-      status('err', 'Preencha a <b>origem</b> e o <b>destino</b> para tracar a rota.');
-      return;
-    }
-    traceBtn.disabled = true;
-    status('info', 'Localizando origem e destino no mapa...');
-    try {
-      var o = null, d = null;
-      if (origemFix && oq.indexOf('Minha localizacao') === 0) o = origemFix;
-      if (!o) o = await geocodeQuery(oq, false);
-      d = await geocodeQuery(dq, false);
-      if (!o || !isFinite(o.lat) || !isFinite(o.lng)) {
-        status('err', 'Nao encontrei a <b>origem</b>. Tente escrever cidade + estado ou pais (ex.: Sao Paulo, SP).');
-        traceBtn.disabled = false; return;
-      }
-      if (!d || !isFinite(d.lat) || !isFinite(d.lng)) {
-        status('err', 'Nao encontrei o <b>destino</b>. Tente escrever cidade + estado ou pais (ex.: Curitiba, PR).');
-        traceBtn.disabled = false; return;
-      }
-      status('info', 'Calculando a melhor rota pelas estradas...');
-      var url = '/route/v1/driving/' +
-        o.lng + ',' + o.lat + ';' + d.lng + ',' + d.lat +
-        '?overview=full&geometries=geojson&steps=true&alternatives=false';
-      var routers = [
-        'https://router.project-osrm.org',
-        'https://routing.openstreetmap.de/routed-car'
-      ];
-      var r = null, j = null;
-      for (var ri = 0; ri < routers.length && !j; ri++) {
-        try {
-          r = await fetch(routers[ri] + url);
-          if (r.ok) j = await r.json();
-        } catch (e2) { /* tenta o proximo servidor de rotas */ }
-      }
-      if (!j || !j.routes || !j.routes.length) throw new Error('sem rota');
-      var rt = j.routes[0];
-      var steps = [];
-      (rt.legs || []).forEach(function(leg) {
-        (leg.steps || []).forEach(function(s) { steps.push(s); });
-      });
-      route = {
-        coords: (rt.geometry.coordinates || []).map(function(c) { return [c[1], c[0]]; }),
-        steps: steps,
-        distance: rt.distance || 0,
-        duration: rt.duration || 0
-      };
-      spokenSteps = {}; navStepIdx = 0;
-      hazards = [];
-      renderRoute();
-      drawRoute(o, d);
-      gpsLoadHazards();
-      gpsPrecacheRouteTiles();  // salva os tiles da rota para navegar offline
-      status('ok', 'Rota tracada com sucesso! Confira o resumo, veja no mapa e inicie a navegacao.');
-    } catch (e) {
-      status('err', 'Nao foi possivel calcular a rota agora (servico de rotas ocupado). Tente novamente em instantes.');
-    }
-    traceBtn.disabled = false;
-  }
-
-  function renderRoute() {
-    if (!route) return;
-    summaryBase = 'Distancia total: <b>' + fmtDist(route.distance) + '</b> &bull; ' +
-      'Tempo estimado: <b>' + fmtDur(route.duration) + '</b> &bull; ' +
-      route.steps.length + ' passos';
-    updateHazardSummary();
-    var html = '';
-    route.steps.forEach(function(s, i) {
-      html += '<li><span class="gps-step-n">' + (i + 1) + '</span><span>' + esc(maneuverText(s)) +
-              '</span><span class="gps-step-d">' + fmtDist(s.distance || 0) + '</span></li>';
-    });
-    stepsEl.innerHTML = html;
-    stepsEl.classList.add('show');
-    stepLis = stepsEl ? Array.prototype.slice.call(stepsEl.children) : [];
-  }
-
-  function drawRoute(o, d) {
-    try {
-      if (typeof map === 'undefined' || !map) { if (typeof initMap === 'function') initMap(); }
-      if (typeof map === 'undefined' || !map || typeof L === 'undefined' || !route) return;
-      if (gpsRouteLayer) { try { map.removeLayer(gpsRouteLayer); } catch (e) {} }
-      gpsRouteLayer = L.layerGroup();
-      L.polyline(route.coords, { color: '#3b82f6', weight: 5, opacity: .85 }).addTo(gpsRouteLayer);
-      L.circleMarker([o.lat, o.lng], { radius: 7, color: '#22c55e', fillColor: '#22c55e', fillOpacity: 1 }).addTo(gpsRouteLayer);
-      L.circleMarker([d.lat, d.lng], { radius: 7, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 1 }).addTo(gpsRouteLayer);
-      gpsRouteLayer.addTo(map);
-      map.fitBounds(L.latLngBounds(route.coords), { padding: [30, 30] });
-    } catch (e) {}
-  }
-
-  function highlightStep(idx) {
-    stepLis.forEach(function(li, i) { li.classList.toggle('current', i === idx); });
-    try { if (stepLis[idx]) stepLis[idx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
-  }
-
-  // ---- OFFLINE: pre-cache dos tiles do mapa ao longo da rota ----
-  // A navegacao (GPS do aparelho + voz) nao precisa de internet; o mapa,
-  // sim — entao salvamos os tiles da area da rota no Service Worker.
-  function gpsTileXY(lat, lng, z) {
-    var n = Math.pow(2, z);
-    var x = Math.floor((lng + 180) / 360 * n);
-    var latR = lat * Math.PI / 180;
-    var y = Math.floor((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n);
-    return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
-  }
-  function gpsPrecacheRouteTiles() {
-    try {
-      if (!route || !route.coords.length || !navigator.onLine) return;
-      var minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
-      route.coords.forEach(function(c) {
-        if (c[0] < minLat) minLat = c[0];
-        if (c[0] > maxLat) maxLat = c[0];
-        if (c[1] < minLng) minLng = c[1];
-        if (c[1] > maxLng) maxLng = c[1];
-      });
-      var layers = [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/',
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/'
-      ];
-      var urls = [];
-      var zooms = [];
-      try { if (typeof map !== 'undefined' && map && map.getZoom) zooms.push(Math.round(map.getZoom())); } catch (e) {}
-      if (!zooms.length) zooms.push(12);
-      zooms.push(zooms[0] - 1); // visao geral (menos tiles)
-      zooms.forEach(function(z) {
-        if (z < 3 || z > 16) return;
-        var a = gpsTileXY(maxLat, minLng, z), b = gpsTileXY(minLat, maxLng, z);
-        var count = (b.x - a.x + 1) * (b.y - a.y + 1);
-        if (count > 150) return; // area grande demais neste zoom — nao salvar
-        for (var x = a.x; x <= b.x; x++) {
-          for (var y = a.y; y <= b.y; y++) {
-            layers.forEach(function(L0) { urls.push(L0 + z + '/' + y + '/' + x); });
-          }
-        }
-      });
-      urls = urls.slice(0, 400);
-      if (!urls.length) return;
-      // Envia ao Service Worker (se ativo) ou busca direto (o SW cacheia)
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: 'CACHE_TILES', urls: urls });
-      } else {
-        urls.forEach(function(u) { fetch(u, { mode: 'no-cors' }).catch(function() {}); });
-      }
-    } catch (e) { /* prefetch e best-effort */ }
-  }
-
-  // ---- OFFLINE: indicador de conectividade no painel do GPS ----
-  function gpsOfflineNotice() {
-    if (!statusEl) return;
-    if (!navigator.onLine) {
-      if (route) {
-        status('info', '&#128225; <b>SEM INTERNET &mdash; modo offline.</b> A navegacao continua funcionando: rota, voz e avisos de radar j&aacute; est&atilde;o salvos neste aparelho.');
-      } else {
-        status('err', '&#128225; <b>Sem internet.</b> Trace a rota enquanto online &mdash; depois a navegacao funciona offline no resto da viagem.');
-      }
-    }
-  }
-
-  // ---- AVISOS DE CAMERAS, RADARES E PEDAGIOS NA ROTA (OpenStreetMap) ----
-  function routeBBox() {
-    var minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
-    route.coords.forEach(function(c) {
-      if (c[0] < minLat) minLat = c[0];
-      if (c[0] > maxLat) maxLat = c[0];
-      if (c[1] < minLng) minLng = c[1];
-      if (c[1] > maxLng) maxLng = c[1];
-    });
-    var pad = 0.012; // ~1,3 km de folga para cada lado da rota
-    return (minLat - pad) + ',' + (minLng - pad) + ',' + (maxLat + pad) + ',' + (maxLng + pad);
-  }
-
-  async function gpsLoadHazards() {
-    if (!route || !route.coords.length) return;
-    var bbox = routeBBox();
-    var q = '[out:json][timeout:40];(' +
-      'node["highway"="speed_camera"](' + bbox + ');' +
-      'node["barrier"="toll_booth"](' + bbox + ');' +
-      ');out body center 300;';
-    var endpoints = [
-      'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
-    ];
-    var j = null;
-    for (var e = 0; e < endpoints.length && !j; e++) {
-      try {
-        var r = await fetch(endpoints[e], {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-          body: 'data=' + encodeURIComponent(q)
-        });
-        if (r.ok) j = await r.json();
-      } catch (err) { /* tenta o proximo espelho */ }
-    }
-    if (!j || !j.elements) { hazardsFailed = true; updateHazardSummary(); return; }
-    hazardsFailed = false;
-    // Mantem apenas os pontos a ate ~250 m da rota
-    var step = Math.max(1, Math.floor(route.coords.length / 1500));
-    var found = [];
-    (j.elements).forEach(function(elx) {
-      var tags = elx.tags || {};
-      if (elx.type !== 'node' || typeof elx.lat !== 'number' || typeof elx.lon !== 'number') return;
-      var kind = tags.highway === 'speed_camera' ? 'radar' : (tags.barrier === 'toll_booth' ? 'pedagio' : null);
-      if (!kind) return;
-      var best = Infinity, bestIdx = 0;
-      for (var i = 0; i < route.coords.length; i += step) {
-        var d = haversine({ lat: elx.lat, lng: elx.lon }, { lat: route.coords[i][0], lng: route.coords[i][1] });
-        if (d < best) { best = d; bestIdx = i; }
-      }
-      if (best > 250) return;
-      found.push({
-        lat: elx.lat, lng: elx.lon, kind: kind,
-        maxspeed: tags.maxspeed || '', name: tags.name || '',
-        prog: bestIdx, s1: false, s2: false
-      });
-    });
-    found.sort(function(a, b) { return a.prog - b.prog; });
-    hazards = found;
-    drawHazardMarkers();
-    updateHazardSummary();
-  }
-
-  function drawHazardMarkers() {
-    try {
-      if (typeof map === 'undefined' || !map || typeof L === 'undefined' || !hazards.length) return;
-      if (gpsHazardLayer) { try { map.removeLayer(gpsHazardLayer); } catch (e) {} }
-      gpsHazardLayer = L.layerGroup();
-      hazards.forEach(function(h) {
-        var ic = L.divIcon({
-          html: h.kind === 'radar' ? '&#128247;' : '&#128652;',
-          className: 'gps-hazard-icon',
-          iconSize: [22, 22], iconAnchor: [11, 11]
-        });
-        L.marker([h.lat, h.lng], {
-          icon: ic,
-          title: h.kind === 'radar' ? 'Radar / camera de velocidade' : 'Pedagio'
-        }).addTo(gpsHazardLayer);
-      });
-      gpsHazardLayer.addTo(map);
-    } catch (e) {}
-  }
-
-  function updateHazardSummary() {
-    if (!summaryEl) return;
-    var nr = 0, np = 0;
-    hazards.forEach(function(h) { if (h.kind === 'radar') nr++; else np++; });
-    var line = '';
-    if (nr) line += ' &#128247; <b>' + nr + '</b> radar(es)/camera(s) na rota';
-    if (np) line += (line ? ' &bull;' : '') + ' &#128652; <b>' + np + '</b> pedagio(s) na rota';
-    if (!line && hazards.length === 0 && !summaryBase) return;
-    if (!line) line = hazardsFailed ? ' &#9888; nao foi possivel verificar radares agora' : ' &#9989; nenhum radar ou pedagio cadastrado na rota';
-    summaryEl.innerHTML = summaryBase + '<br><span style="font-size:.78rem;">Avisos automaticos:' + line + '</span>';
-    summaryEl.classList.add('show');
-  }
-
-  function nearestRouteIdx(me) {
-    var best = Infinity, bi = 0;
-    var step = Math.max(1, Math.floor(route.coords.length / 2000));
-    for (var i = 0; i < route.coords.length; i += step) {
-      var d = haversine(me, { lat: route.coords[i][0], lng: route.coords[i][1] });
-      if (d < best) { best = d; bi = i; }
-    }
-    return bi;
-  }
-
-  function gpsSpeakHazard(h, d) {
-    var lbl = (typeof roadSpeedLabel === 'function') ? roadSpeedLabel(h.maxspeed) : null;
-    var lim = (h.kind === 'radar' && lbl && /^\d+/.test(lbl)) ? ', limite ' + lbl : '';
-    if (h.kind === 'radar') {
-      speak('Atencao: radar ou camera de velocidade a frente em ' + fmtDist(d) + lim);
-      status('info', '&#128247; <b>Radar/c&acirc;mera &agrave; frente</b> em ' + fmtDist(d) +
-        (lim ? ' &mdash; limite <b>' + esc(lbl) + '</b>' : '') + '. Reduza a velocidade.');
-    } else {
-      speak('Atencao: pedagio a frente em ' + fmtDist(d));
-      status('info', '&#128652; <b>Ped&aacute;gio &agrave; frente</b> em ' + fmtDist(d) + '. Prepare-se.');
-    }
-  }
-
-  function checkHazards(me, prog) {
-    for (var i = 0; i < hazards.length; i++) {
-      var h = hazards[i];
-      if (h.prog < prog - 5) continue; // ja ficou para tras
-      var dh = haversine(me, h);
-      if (dh > 1500) break; // ordenados pela rota: os proximos estao ainda mais longe
-      if (dh < 1500 && !h.s1) { h.s1 = true; gpsSpeakHazard(h, dh); }
-      else if (dh < 400 && !h.s2) { h.s2 = true; gpsSpeakHazard(h, dh); }
-    }
-  }
-
-  function onNavFix(pos) {
-    if (!route) return;
-    var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    // Marcador azul da posicao atual no mapa
-    try {
-      if (typeof map !== 'undefined' && map && typeof L !== 'undefined') {
-        if (gpsPosMarker) { try { map.removeLayer(gpsPosMarker); } catch (e) {} }
-        gpsPosMarker = L.circleMarker([me.lat, me.lng], {
-          radius: 8, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1
-        }).addTo(map);
-      }
-    } catch (e) {}
-
-    var next = route.steps[navStepIdx + 1];
-
-    // Avisos de camaras/radares e pedagios a frente (dados do OpenStreetMap)
-    try { checkHazards(me, nearestRouteIdx(me)); } catch (e) {}
-
-    if (!next) {
-      // Ultimo trecho: distancia ate o destino
-      var destPt = route.coords[route.coords.length - 1];
-      var ddEnd = haversine(me, { lat: destPt[0], lng: destPt[1] });
-      if (ddEnd < 70) {
-        if (!spokenSteps.arrive) {
-          spokenSteps.arrive = true;
-          speak('Voce chegou ao destino');
-          status('ok', '&#9989; <b>Voce chegou ao destino!</b> Boa viagem!');
-          highlightStep(route.steps.length - 1);
-        }
-        stopNav();
-        return;
-      }
-      status('info', 'Continue em frente. Destino a <b>' + fmtDist(ddEnd) + '</b>.');
-      return;
-    }
-
-    var m = next.maneuver && next.maneuver.location;
-    if (!m) { navStepIdx++; return; }
-    var dd = haversine(me, { lat: m[1], lng: m[0] });
-    var instr = maneuverText(next);
-
-    if (dd < 55) {
-      navStepIdx++;
-      highlightStep(navStepIdx + 1);
-      return;
-    }
-    if (dd < 450 && !spokenSteps['n' + (navStepIdx + 1)]) {
-      spokenSteps['n' + (navStepIdx + 1)] = true;
-      speak('Em ' + fmtDist(dd) + ', ' + instr);
-    }
-    status('info', 'Proxima: <b>' + esc(instr) + '</b> em ' + fmtDist(dd));
-    highlightStep(navStepIdx + 1);
-  }
-
-  function startNav() {
-    if (!route) {
-      status('err', 'Primeiro <b>tracar a rota</b> (preencha origem e destino acima).');
-      return;
-    }
-    if (!navigator.geolocation) {
-      status('err', 'Seu navegador nao suporta GPS para navegacao ao vivo.');
-      return;
-    }
-    stopNav();
-    spokenSteps = {}; navStepIdx = 0;
-    hazards.forEach(function(h) { h.s1 = false; h.s2 = false; });
-    highlightStep(1);
-    speak(maneuverText(route.steps[0]));
-    watchId = navigator.geolocation.watchPosition(onNavFix, function() {
-      status('err', 'Perdemos o sinal do GPS. Verifique a permissao de localizacao do navegador.');
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 });
-    navStartBtn.style.display = 'none';
-    navStopBtn.style.display = '';
-    status('info', 'Navegacao iniciada! Siga as instrucoes por voz e mantenha o navegador aberto.');
-  }
-
-  function stopNav() {
-    if (watchId !== null && navigator.geolocation) {
-      try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
-    }
+      var q = new URLSearchParams({ origem: origin, destino: dest });
+      if (mode === 'current') { q.set('olat', currentData.lat); q.set('olng', currentData.lng); }
+      if (mode === 'gps') { q.set('olat', gpsPosition.lat); q.set('olng', gpsPosition.lng); }
+      var response = await fetch('/api/rota?' + q, { signal: controller.signal });
+      var result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Rota não encontrada.');
+      lastRoute = result;
+      showMap();
+      if (!map) return;
+      routeLayer.clearLayers(); markers.clearLayers();
+      var line = L.polyline(result.coords, { color: '#2563eb', weight: 5 }).addTo(routeLayer);
+      L.marker([result.origem.lat, result.origem.lng]).addTo(markers).bindPopup('Origem: ' + result.origem.fullAddress);
+      L.marker([result.destino.lat, result.destino.lng]).addTo(markers).bindPopup('Destino: ' + result.destino.fullAddress);
+      map.fitBounds(line.getBounds(), { padding: [25, 25] });
+      el('gps-summary').textContent = distance(result.distance) + ' · ' + duration(result.duration) + ' — ' + result.origem.fullAddress + ' até ' + result.destino.fullAddress + '. Fonte: ' + result.fonte + '.';
+      el('gps-summary').classList.add('show');
+      var list = el('gps-steps-list'); list.innerHTML = '';
+      result.steps.forEach(function(step) { var li = document.createElement('li'); li.textContent = instruction(step) + (step.distance ? ' (' + distance(step.distance) + ')' : ''); list.appendChild(li); });
+      el('gps-steps').style.display = 'block';
+      el('gps-nav-start').style.display = 'inline-block';
+      status('Rota concluída. A posição do GPS não é armazenada pelo portal.');
+    } catch (error) {
+      status(error.name === 'AbortError' ? 'A rota demorou mais que o esperado. Tente novamente.' : error.message, true);
+    } finally { clearTimeout(timer); calculating = false; el('gps-calculate').disabled = false; }
+  };
+  window.gpsStartNav = function() {
+    if (!lastRoute) { status('Calcule uma rota primeiro.', true); return; }
+    if (!navigator.geolocation) { status('Acompanhamento não disponível neste navegador. Use a rota e o passo a passo.', true); return; }
+    window.gpsStopNav();
+    status('Aguardando autorização para acompanhar esta rota...');
+    watchId = navigator.geolocation.watchPosition(function(pos) {
+      var point = [pos.coords.latitude, pos.coords.longitude];
+      if (!positionMarker) positionMarker = L.marker(point).addTo(map).bindPopup('Sua posição atual');
+      else positionMarker.setLatLng(point);
+      if (soundOn && 'speechSynthesis' in window && lastRoute.steps[0]) speechSynthesis.speak(new SpeechSynthesisUtterance(instruction(lastRoute.steps[0])));
+      status('Posição atualizada nesta sessão. Não salvamos seu trajeto.');
+    }, function() { status('Não foi possível acompanhar sua posição. A rota e o passo a passo continuam disponíveis.', true); window.gpsStopNav(); }, { enableHighAccuracy: false, maximumAge: 15000, timeout: 15000 });
+    el('gps-nav-start').style.display = 'none';
+    el('gps-nav-stop').style.display = 'inline-block';
+  };
+  window.gpsStopNav = function() {
+    if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
     watchId = null;
-    if (navStartBtn) navStartBtn.style.display = '';
-    if (navStopBtn) navStopBtn.style.display = 'none';
-  }
-
-  function initGps() {
-    overlay = el('gps-overlay');
-    if (!overlay) return;
-    origemInput = el('gps-origem');
-    destinoInput = el('gps-destino');
-    summaryEl = el('gps-summary');
-    stepsEl = el('gps-steps');
-    statusEl = el('gps-status');
-    traceBtn = el('gps-trace');
-    navStartBtn = el('gps-nav-start');
-    navStopBtn = el('gps-nav-stop');
-    soundBtn = el('gps-sound');
-
-    var btnGps = el('btn-gps');
-    if (btnGps) btnGps.addEventListener('click', function() { openGps(); });
-
-    // Entradas rapidas: botao flutuante (1 toque) e link GPS do cabecalho
-    var fabGps = el('btn-gps-fab');
-    if (fabGps) fabGps.addEventListener('click', function() { openGps(true); });
-    var navGps = el('nav-gps');
-    if (navGps) navGps.addEventListener('click', function(e) { e.preventDefault(); openGps(true); });
-    window.psgOpenGps = openGps;
-
-    var closeBtn = el('gps-close');
-    if (closeBtn) closeBtn.addEventListener('click', closeGps);
-    overlay.addEventListener('click', function(e) { if (e.target === overlay) closeGps(); });
-    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && overlay.classList.contains('active')) closeGps(); });
-
-    var fixBtn = el('gps-origem-fix');
-    if (fixBtn) fixBtn.addEventListener('click', useMyLocation);
-    if (traceBtn) traceBtn.addEventListener('click', function() { traceRoute(); });
-    if (destinoInput) {
-      destinoInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') { e.preventDefault(); traceRoute(); }
-      });
-    }
-    if (origemInput) {
-      origemInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') { e.preventDefault(); traceRoute(); }
-      });
-      origemInput.addEventListener('input', function() { origemFix = null; });
-    }
-    if (navStartBtn) navStartBtn.addEventListener('click', startNav);
-    if (navStopBtn) navStopBtn.addEventListener('click', function() {
-      stopNav();
-      status('info', 'Navegacao interrompida. Pode iniciar novamente quando quiser.');
-    });
-    if (soundBtn) soundBtn.addEventListener('click', function() {
-      soundOn = !soundOn;
-      soundBtn.textContent = 'Voz: ' + (soundOn ? 'LIGADA' : 'DESLIGADA');
-      if (!soundOn && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-    });
-
-    // Offline: avisa que a navegacao continua sem internet
-    window.addEventListener('online', function() { if (overlay.classList.contains('active') && route) status('ok', '&#127760; Conexao restabelecida.'); });
-    window.addEventListener('offline', function() { if (overlay.classList.contains('active')) gpsOfflineNotice(); });
-  }
-
-  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initGps); }
-  else { initGps(); }
+    if (positionMarker) { map.removeLayer(positionMarker); positionMarker = null; }
+    el('gps-nav-start').style.display = lastRoute ? 'inline-block' : 'none';
+    el('gps-nav-stop').style.display = 'none';
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  };
+  window.gpsToggleSound = function() { soundOn = !soundOn; el('gps-sound').textContent = soundOn ? '🔊 Voz' : '🔇 Voz'; if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel(); };
 })();
 
 // ============================================================

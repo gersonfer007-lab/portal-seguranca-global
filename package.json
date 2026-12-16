@@ -1,12 +1,13 @@
 {
   "name": "portal-seguranca-global",
   "version": "3.0.0",
-  "description": "Portal Seguranca Global — Inteligencia em Seguranca Urbana e Analise de Localizacao (Free + Pro)",
+  "description": "Portal Seguranca Global — consulta pública gratuita de contexto urbano e localização",
   "main": "server.js",
   "engines": {
     "node": ">=18.0.0"
   },
   "scripts": {
+    "build": "node --check server.js",
     "start": "node server.js",
     "dev": "node server.js"
   },

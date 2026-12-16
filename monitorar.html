@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Acompanhar Caminhada — Portal Segurança Global</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="icon" href="brasao-sh.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'self';">
+<link rel="stylesheet" href="/vendor/leaflet.css">
 <style>
 :root {
   --bg-primary: #0a0e1a; --bg-secondary: #111827; --bg-card: #1a2235; --bg-card-hover: #1f2a40;
@@ -39,7 +41,9 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background
 .footer { text-align: center; padding: 2rem 1rem; border-top: 1px solid var(--border); color: var(--text-muted); font-size: .75rem; line-height: 1.8; }
 .footer a { color: var(--text-secondary); text-decoration: none; }
 @media (max-width: 640px) {
-  .header-nav { gap: .7rem; font-size: .74rem; }
+  .header { flex-wrap: wrap; justify-content: center; padding: .65rem .7rem; gap: .55rem; }
+  .header-brand > span { display: none; }
+  .header-nav { gap: .7rem 1rem; font-size: .74rem; flex-wrap: wrap; justify-content: center; }
   .header-status { display: none; }
   .page { padding: 1.5rem .9rem 2.5rem; }
   .hero h1 { font-size: 1.45rem; }
@@ -78,14 +82,14 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background
     <a href="caminhada-segura.html" class="active">Caminhada Segura</a>
     <a href="quem-somos.html">Quem Somos</a>
   </nav>
-  <div class="header-status"><span class="dot"></span><span>Base de dados atualizada</span></div>
+  <div class="header-status"><span class="dot"></span><span>Posições temporárias</span></div>
 </header>
 <div class="page">
 
   <div class="hero">
     <span class="badge"><span style="width:7px;height:7px;border-radius:50%;background:#fff;display:inline-block;"></span> Acompanhamento ao vivo</span>
     <h1>&#128225; Acompanhar Caminhada</h1>
-    <p class="sub">Painel do responsável — acompanhe a rota compartilhada com você, em tempo real.</p>
+    <p class="sub">Painel de acompanhamento de uma sessão temporária compartilhada pela pessoa.</p>
   </div>
 
   <div class="card" id="card-sem-codigo">
@@ -96,7 +100,7 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background
     </div>
     <p class="muted" style="text-align:center;font-size:.8rem;margin-top:.4rem;">Ou cole aqui o código de acompanhamento recebido:</p>
     <div class="form-codigo">
-      <input type="text" id="inp-codigo" placeholder="Ex.: psg-a1b2c3...">
+      <input type="text" id="inp-codigo" placeholder="Cole o identificador do link de acompanhamento">
       <button class="btn btn-azul" id="btn-abrir">Acompanhar</button>
     </div>
   </div>
@@ -120,114 +124,10 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background
 <footer class="footer">
   Portal Segurança Global &copy; 2026 — portalsegurancaglobal.com.br<br>
   <a href="index.html">Consulta</a> &bull; <a href="noticias.html">Notícias</a> &bull; <a href="caminhada-segura.html">Caminhada Segura</a> &bull; <a href="quem-somos.html">Quem Somos</a>
+<nav aria-label="Documentos legais" style="margin-top:12px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;"><a href="privacidade.html">Privacidade / LGPD</a><a href="termos.html">Termos de Uso</a></nav>
 </footer>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-(function(){
-  var hash=location.hash.replace('#','').trim();
-  if (hash.indexOf('psg-')>=0) hash=hash.slice(hash.indexOf('psg-'));
-  if (hash && /^[a-z0-9-]{4,64}$/.test(hash)) iniciar(hash);
+<script src="/vendor/leaflet.js"></script>
 
-  function $(id){ return document.getElementById(id); }
-
-  $('btn-abrir').addEventListener('click',function(){
-    var v=$('inp-codigo').value.trim();
-    if (v.indexOf('psg-')>=0) v=v.slice(v.indexOf('psg-'));
-    if (!/^[a-z0-9-]{4,64}$/.test(v)) { alert('Código inválido. Use o link recebido por WhatsApp ou cole o código completo.'); return; }
-    location.hash=v;
-    iniciar(v);
-  });
-
-  function iniciar(topic){
-    $('card-sem-codigo').style.display='none';
-    $('painel-monitor').style.display='block';
-    var mapa=null, linha=null, ponto=null, rota=[], pontos=0, ultimoTs=null, sosAtivo=false;
-
-    function garantirMapa(lat,lng){
-      if (mapa) return;
-      mapa=L.map('mapa').setView([lat,lng],16);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(mapa);
-      linha=L.polyline([],{color:'#3b82f6',weight:4,opacity:.8}).addTo(mapa);
-      ponto=L.circleMarker([lat,lng],{radius:9,color:'#fff',weight:2,fillColor:'#22c55e',fillOpacity:1}).addTo(mapa);
-    }
-
-    function definirEstado(txt,badge,classe){
-      $('estado-texto').textContent=txt;
-      var b=$('estado-badge');
-      b.textContent=badge;
-      b.className='estado-badge '+classe;
-    }
-
-    function alertaSonoro(){
-      try {
-        var ctx=new (window.AudioContext||window.webkitAudioContext)();
-        for (var i=0;i<3;i++){
-          var o=ctx.createOscillator(), g=ctx.createGain();
-          o.connect(g); g.connect(ctx.destination);
-          o.frequency.value=880; g.gain.value=.25;
-          o.start(ctx.currentTime+i*0.35);
-          o.stop(ctx.currentTime+i*0.35+0.2);
-        }
-      } catch(e){}
-      if (navigator.vibrate) navigator.vibrate([300,150,300,150,300]);
-    }
-
-    function processar(m){
-      if (m.type==='pos'){
-        ultimoTs=m.t; pontos++;
-        $('st-pontos').textContent=pontos;
-        garantirMapa(m.lat,m.lng);
-        ponto.setLatLng([m.lat,m.lng]);
-        rota.push([m.lat,m.lng]);
-        linha.setLatLngs(rota);
-        mapa.panTo([m.lat,m.lng]);
-        if (!sosAtivo) definirEstado('Caminhando','Ao vivo','e-andando');
-      } else if (m.type==='inicio'){
-        ultimoTs=m.t;
-        definirEstado('Caminhada iniciada','Ao vivo','e-andando');
-      } else if (m.type==='sos'){
-        sosAtivo=true;
-        ultimoTs=m.t;
-        $('sos-banner').style.display='block';
-        $('sos-banner').textContent='PEDIDO DE SOCORRO ENVIADO! '+(m.lat?('Local no mapa: https://maps.google.com/?q='+m.lat+','+m.lng):'')+' — Ligue para a pessoa ou acione 190.';
-        ponto.setStyle({fillColor:'#ef4444'});
-        definirEstado('SOS — pedido de socorro','SOS','e-sos');
-        alertaSonoro();
-      } else if (m.type==='ok'){
-        sosAtivo=false;
-        $('sos-banner').style.display='none';
-        ponto.setStyle({fillColor:'#22c55e'});
-        definirEstado('Caminhando','Ao vivo','e-andando');
-      } else if (m.type==='cheguei'){
-        sosAtivo=false;
-        ultimoTs=m.t;
-        $('sos-banner').style.display='none';
-        definirEstado('Chegou bem ao destino','Chegou','e-chegou');
-        ponto.setStyle({fillColor:'#10b981'});
-      }
-    }
-
-    try {
-      var es=new EventSource('https://ntfy.sh/'+topic+'/sse?since=6h');
-      es.onopen=function(){ $('st-conexao').textContent='Conectado'; };
-      es.onerror=function(){ $('st-conexao').textContent='Reconectando…'; };
-      es.onmessage=function(ev){
-        try {
-          var d=JSON.parse(ev.data);
-          if (d.event!=='message'||!d.message) return;
-          processar(JSON.parse(d.message));
-        } catch(e){}
-      };
-    } catch(e){ $('st-conexao').textContent='Sem conexão'; }
-
-    setInterval(function(){
-      if (!ultimoTs) return;
-      var s=Math.floor((Date.now()-ultimoTs)/1000);
-      $('st-atualizado').textContent = s<60?('há '+s+'s'):('há '+Math.floor(s/60)+' min');
-      $('stale-aviso').style.display = s>120 ? 'block' : 'none';
-    },5000);
-  }
-})();
-</script>
+<script src="monitorar.js?v=correcoes-reais-2026-12-16"></script>
 </body>
 </html>

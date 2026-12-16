@@ -22,9 +22,7 @@
 
 
 <!-- SECURITY HEADERS -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://*.arcgisonline.com https://*.googleapis.com https://*.google.com https://flagcdn.com https://upload.wikimedia.org https://thumb.wikimedia.org https://commons.wikimedia.org https://api.qrserver.com https://unpkg.com; connect-src 'self' https://viacep.com.br https://nominatim.openstreetmap.org https://pt.wikipedia.org https://commons.wikimedia.org https://formsubmit.co https://overpass-api.de https://overpass.kumi.systems https://router.project-osrm.org https://routing.openstreetmap.de https://marine-api.open-meteo.com https://server.arcgisonline.com; frame-src https://www.google.com https://maps.google.com https://earth.google.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co;">
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
-<meta http-equiv="X-Frame-Options" content="DENY">
 <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=(self), payment=(self)">
 <!-- PERFORMANCE: abrir conexao com os servicos externos o quanto antes -->
@@ -137,14 +135,14 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
 .flags-column {
   position: absolute; top: 0; display: flex; flex-direction: column; gap: 4px;
   padding: 8px 0; z-index: 900;
-  min-height: 100%;
+  min-height: 100%; pointer-events: none;
 }
 .flags-column.left { left: 4px; }
 .flags-column.right { right: 4px; }
 .flag-item {
   display: flex; align-items: center; gap: 4px;
   cursor: pointer; position: relative; transition: transform .2s, box-shadow .25s;
-  padding: 1px 3px; border-radius: 4px;
+  padding: 1px 3px; border-radius: 4px; pointer-events: auto;
 }
 .flag-item:hover { transform: scale(1.15); z-index: 10; background: rgba(59,130,246,.15); }
 .flag-item.flag-active { background: rgba(59,130,246,.25); box-shadow: 0 0 8px rgba(59,130,246,.5); transform: scale(1.12); }
@@ -157,7 +155,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   font-weight: 500; letter-spacing: .02em; line-height: 1;
   max-width: 108px; overflow: hidden; text-overflow: ellipsis;
 }
-.flags-column { overflow: hidden; }
+.flags-column { pointer-events: none; }
 .flags-column .flag-item { max-width: 150px; overflow: hidden; }
 .flags-column.left .flag-name { text-align: left; }
 .flags-column.right { align-items: flex-end; }
@@ -1500,6 +1498,39 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
 #paywall-modal { z-index: 2000 !important; }
 #delivery-modal { z-index: 2100 !important; }
 </style>
+<style>
+[hidden] { display: none !important; }
+.leaflet-container { background: #e5e7eb; color: #1f2937; font-family: inherit; }
+.leaflet-container img { max-width: none !important; }
+.leaflet-control-attribution { font-size: 10px; }
+.header { flex-wrap: wrap; }
+.header-nav { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; }
+.header-nav a { flex: 0 0 auto; white-space: nowrap; }
+.mobile-lang-bar { display: flex !important; flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; gap: .55rem !important; padding: .7rem !important; }
+.mobile-lang-bar .mlb-flag { flex: 0 0 66px; min-width: 0; }
+.mobile-lang-bar .mlb-flag img { width: 42px; height: 28px; object-fit: cover; }
+.gps-status { display: block; }
+.gps-status:empty { display: none; }
+.gps-status.error { background: rgba(239,68,68,.12); color: #fecaca !important; }
+#gps-steps-list { padding-left: 1.5rem; }
+#gps-steps-list li { margin-bottom: .5rem; }
+#map, #mapsel-map, #gps-map { min-height: 280px; }
+@media (max-width: 768px) {
+  .header { gap: .5rem; padding: .6rem .75rem; }
+  .header-brand { max-width: 100%; }
+  .header-brand > span:not(.header-badge) { font-size: .75rem; }
+  .header-nav { order: 3; width: 100%; gap: .85rem !important; padding-bottom: .15rem; }
+  .header-status { display: none; }
+  .search-box { display: flex; flex-direction: column; }
+  .search-box input, .search-box button { width: 100%; min-height: 46px; }
+  .result-header, .result-actions { flex-wrap: wrap; }
+  .result-actions .btn { flex: 1 1 150px; }
+  .gps-overlay { padding: .5rem; }
+  .gps-box { max-height: 96vh; padding: 1rem; }
+  #gps-map { height: 280px !important; }
+  .footer { overflow-wrap: anywhere; }
+}
+</style>
 </head>
 <body>
 
@@ -1570,11 +1601,10 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     <a href="constituicao.html" style="color:var(--text-secondary);text-decoration:none;font-weight:600;">Constituição</a>
     <a href="caminhada-segura.html" style="color:var(--text-secondary);text-decoration:none;font-weight:600;">Caminhada Segura</a>
     <a href="quem-somos.html" style="color:var(--text-secondary);text-decoration:none;font-weight:600;">Quem Somos</a>
-    <a href="login.html" id="psg-nav-conta" style="color:var(--accent);text-decoration:none;font-weight:600;">Entrar</a>
   </nav>
   <div class="header-status">
     <span class="dot"></span>
-    <span>Base de dados atualizada</span>
+    <span>Fontes públicas identificadas</span>
   </div>
 </header>
 
@@ -1763,7 +1793,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
 <!-- SEARCH -->
 <section class="search-section" id="search-section">
   <h1 class="search-title">Consulte a Segurança de Qualquer Lugar do Mundo</h1>
-  <p class="search-subtitle">Análise com dados atualizados regularmente baseada em criminalidade, infraestrutura e movimentação urbana — cobertura global</p>
+  <p class="search-subtitle">Consulta gratuita com endereço reconhecido, mapa e dados do OpenStreetMap. Não representa estatística oficial de criminalidade.</p>
   <div class="search-box">
     <input type="text" id="search-input" placeholder="Endere&ccedil;o, CEP, rodovia ou GPS (ex.: -23.4205, -51.9331)..." autocomplete="off">
     <button id="search-btn">
@@ -1787,6 +1817,10 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     </button>
   </div>
 
+  <div id="search-error" aria-live="assertive" role="alert" hidden style="max-width:760px;margin:1rem auto;padding:1rem;border:1px solid #ef4444;border-radius:12px;background:rgba(239,68,68,.12);color:#fecaca;line-height:1.5;">
+    <span data-error-text></span>
+    <button type="button" id="search-retry" style="display:block;margin:.75rem auto 0;padding:.55rem 1rem;border:0;border-radius:8px;background:#ef4444;color:#fff;font-weight:700;cursor:pointer;">Tentar novamente</button>
+  </div>
   <!-- CONSULTA RAPIDA DA CONSTITUICAO (conexao no app.js) -->
   <div class="constitution-quick">
     <div class="cq-title">&#9878;&#65039; Consultar a Constitui&ccedil;&atilde;o Federal</div>
@@ -1800,34 +1834,6 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
       <a href="constituicao.html?q=144">Art. 144 Seguran&ccedil;a</a>
       <a href="constituicao.html?q=170">Art. 170 Economia</a>
       <a href="constituicao.html?q=225">Art. 225 Ambiente</a>
-    </div>
-  </div>
-</section>
-
-<section class="pdf-sample-section" aria-labelledby="pdf-sample-title">
-  <div class="pdf-sample-card">
-    <div class="pdf-sample-copy">
-      <h2 id="pdf-sample-title">Veja como fica o relatório em PDF</h2>
-      <p>Esta pr&eacute;via mostra as tr&ecirc;s folhas do modelo impresso, com bras&atilde;o, marca-d'&aacute;gua e p&aacute;ginas especiais. Na &uacute;ltima folha ficam a autentica&ccedil;&atilde;o, o QR Code de verifica&ccedil;&atilde;o e a assinatura do respons&aacute;vel pelo relat&oacute;rio. Endere&ccedil;o, coordenadas, data e protocolo da consulta foram ocultados por privacidade. No relat&oacute;rio da sua consulta, a bandeira do pa&iacute;s aparece conforme o local; as bandeiras oficiais da regi&atilde;o/estado e da cidade/munic&iacute;pio s&atilde;o inclu&iacute;das quando h&aacute; uma imagem correspondente dispon&iacute;vel para aquela localidade, em qualquer parte do mundo.</p>
-    </div>
-    <div class="pdf-sample-image-wrap">
-      <div class="pdf-sample-pages">
-        <figure class="pdf-sample-page">
-          <a href="amostra-pdf-pagina-1-publica.png" target="_blank" rel="noopener" aria-label="Abrir a folha 1 do modelo de relatório em tamanho original"><img src="amostra-pdf-pagina-1-publica.png" width="1800" height="2546" loading="lazy" decoding="async" alt="Folha 1 do modelo de relatório; endereço e coordenadas ocultados"></a>
-          <figcaption>Folha 1 — Identificação e análise</figcaption>
-          <a class="pdf-sample-open" href="amostra-pdf-pagina-1-publica.png" target="_blank" rel="noopener">Abrir folha 1 em tamanho original</a>
-        </figure>
-        <figure class="pdf-sample-page">
-          <a href="amostra-pdf-pagina-2-publica.png" target="_blank" rel="noopener" aria-label="Abrir a folha 2 do modelo de relatório em tamanho original"><img src="amostra-pdf-pagina-2-publica.png" width="1800" height="2546" loading="lazy" decoding="async" alt="Folha 2 do modelo de relatório; localidade e data omitidas"></a>
-          <figcaption>Folha 2 — Indicadores e condições</figcaption>
-          <a class="pdf-sample-open" href="amostra-pdf-pagina-2-publica.png" target="_blank" rel="noopener">Abrir folha 2 em tamanho original</a>
-        </figure>
-        <figure class="pdf-sample-page">
-          <a href="amostra-pdf-pagina-3-publica.png" target="_blank" rel="noopener" aria-label="Abrir a folha 3 do modelo de relatório em tamanho original"><img src="amostra-pdf-pagina-3-publica.png" width="1800" height="2546" loading="lazy" decoding="async" alt="Folha 3 do modelo de relatório; protocolo e data omitidos"></a>
-          <figcaption>Folha 3 — Autenticação, assinatura do responsável e encerramento</figcaption>
-          <a class="pdf-sample-open" href="amostra-pdf-pagina-3-publica.png" target="_blank" rel="noopener">Abrir folha 3 em tamanho original</a>
-        </figure>
-      </div>
     </div>
   </div>
 </section>
@@ -1846,6 +1852,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     <div class="result-location">
       <h2 id="result-address">--</h2>
       <p id="result-meta" data-i18n="resultMeta">--</p>
+      <p id="result-protocol" style="margin-top:.35rem;font-size:.8rem;color:var(--text-secondary);">O protocolo e a emissão aparecerão após a consulta.</p>
       <p id="result-clock" style="margin-top:.35rem;font-size:.85rem;color:var(--accent);font-family:'JetBrains Mono',monospace;font-weight:600;display:none;"></p>
       <p id="result-speed" style="margin-top:.3rem;font-size:.85rem;color:#fbbf24;font-family:'JetBrains Mono',monospace;font-weight:600;display:none;"></p>
     </div>
@@ -1881,7 +1888,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
           <button class="btn btn-outline" id="btn-markers" style="padding:4px 10px;font-size:.72rem;">Unidades</button>
         </div>
       </div>
-      <div id="map" class="lazy-map"></div>
+      <div id="map" class="lazy-map"></div><div id="map-status" role="status" style="font-size:.75rem;color:var(--text-secondary);padding:.45rem 0;">O mapa será carregado após a consulta.</div>
       <div id="cesium-globe" class="lazy-globe">
         <div class="globe-placeholder" id="globe-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:360px;background:var(--bg-card);color:var(--text-secondary);gap:12px;border-radius:12px;">
           <span style="font-size:2rem;">&#127760;</span>
@@ -1975,9 +1982,9 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
       <!-- Ad Cards -->
       <div class="ad-sidebar" style="padding: 0 1.25rem 1.25rem;">
         <div class="ad-card">
-          <div class="ad-card-tag">&#128226; Patrocinado</div>
+          <div class="ad-card-tag">Publicidade informativa</div>
           <h5>Monitore sua Residencia 24h</h5>
-          <p>Cameras inteligentes com IA para deteccao de movimento. A partir de R$ 89/mes.</p>
+          <p>Guia informativo sobre câmeras e proteção residencial, sem oferta comercial.</p>
           <a class="btn btn-outline" href="noticias.html#cameras-ia-2026" style="text-decoration:none;">Saiba Mais</a>
         </div>
       </div>
@@ -1997,16 +2004,8 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     </div>
 
     <!-- AD BANNER -->
-    <div class="ad-section">
-      <div class="ad-banner">
-        <div class="ad-banner-icon">&#128274;</div>
-        <div class="ad-banner-content">
-          <div class="ad-banner-tag">&#128226; Espaco Publicitario</div>
-          <h4>Proteja sua Familia com Tecnologia de Ponta</h4>
-          <p>Alarmes monitorados, cercas eletricas e cameras de seguranca. Orcamento gratis para moradores da regiao analisada.</p>
-        </div>
-        <button class="btn btn-primary" id="open-orcamento" type="button" style="flex-shrink:0;">Solicitar Orcamento</button>
-      </div>
+        <div class="ad-section">
+      <div class="ad-banner"><div class="ad-banner-content"><div class="ad-banner-tag">Espaço publicitário</div><p>Este espaço é reservado para publicidade. A consulta e o PDF continuam gratuitos.</p></div></div>
     </div>
   </div>
 </div>
@@ -2037,18 +2036,18 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     <h3>1. Identificacao do Local Analisado</h3>
     <div class="pdf-flags-row">
       <div class="pdf-flag-box">
-        <img id="pdf-country-flag" src="" alt="Bandeira do pais" crossorigin="anonymous">
+        <img id="pdf-country-flag" alt="Bandeira do pais" crossorigin="anonymous" style="display:none;">
         <span>Pais</span>
         <b id="pdf-country-name">--</b>
       </div>
       <div class="pdf-flag-box">
-        <img id="pdf-state-flag" src="" alt="Bandeira do estado" crossorigin="anonymous" style="display:none;">
+        <img id="pdf-state-flag" alt="Bandeira do estado" crossorigin="anonymous" style="display:none;">
         <div class="pdf-city-seal" id="pdf-state-seal" style="display:none;">--</div>
         <span>Estado/Região</span>
         <b id="pdf-state-name">--</b>
       </div>
       <div class="pdf-flag-box">
-        <img id="pdf-city-flag" src="" alt="Bandeira do municipio" crossorigin="anonymous" style="display:none;">
+        <img id="pdf-city-flag" alt="Bandeira do municipio" crossorigin="anonymous" style="display:none;">
         <div class="pdf-city-seal" id="pdf-city-seal">--</div>
         <span>Cidade/Município</span>
         <b id="pdf-city-name">--</b>
@@ -2187,7 +2186,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   <div class="pdf-section">
     <h3>9. Autenticacao do Documento</h3>
     <div class="pdf-auth">
-      <img id="pdf-qr" src="" alt="QR Code de verificacao" crossorigin="anonymous">
+      <img id="pdf-qr" alt="QR Code de verificacao" crossorigin="anonymous" style="display:none;">
       <div class="info">
         <div class="t">Verificacao de Autenticidade</div>
         <div class="row">Protocolo: <b id="pdf-protocol-2">--</b></div>
@@ -2198,10 +2197,10 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
       <div class="pdf-seal"><img src="brasao-sh.png" alt="Selo do emissor" crossorigin="anonymous"></div>
     </div>
     <div class="pdf-signature">
-      <img class="pdf-signature-img" src="assets/assinatura-portal.png" alt="Assinatura do respons&aacute;vel" crossorigin="anonymous">
+      <div style="font-size:12px;padding:10px;">Emissão eletrônica</div>
       <div class="line"></div>
       <div class="who">Portal Seguran&ccedil;a Global</div>
-      <div class="what">Assinatura do respons&aacute;vel pelo relat&oacute;rio</div>
+      <div class="what">Documento gerado automaticamente a partir da consulta</div>
     </div>
   </div>
   </div>
@@ -2349,7 +2348,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     </div>
 
     <div class="mapsel-mapwrap">
-      <div id="mapsel-map"></div>
+      <div id="mapsel-map"></div><div id="mapsel-map-status" role="status" style="font-size:.75rem;color:var(--text-secondary);"></div>
       <div class="mapsel-crosshair-hint" id="mapsel-hint">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
         <span id="mapsel-hint-text">Toque no mapa para escolher o local</span>
@@ -2454,77 +2453,6 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   </div>
 </div>
 
-<!-- ===== MODAL: SOLICITAR ORCAMENTO ===== -->
-<style>
-.orc-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 2300; opacity: 0; pointer-events: none; transition: opacity .25s; padding: 1rem; }
-.orc-overlay.active { opacity: 1; pointer-events: auto; }
-.orc-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 460px; padding: 1.6rem; transform: translateY(14px) scale(.98); transition: transform .25s; }
-.orc-overlay.active .orc-box { transform: translateY(0) scale(1); }
-.orc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
-.orc-head h3 { font-size: 1.15rem; font-weight: 800; }
-.orc-head p { color: var(--text-secondary); font-size: .8rem; margin-top: .25rem; line-height: 1.5; }
-.orc-close { background: none; border: none; color: var(--text-secondary); font-size: 1.6rem; cursor: pointer; line-height: 1; padding: 0; }
-.orc-close:hover { color: var(--text-primary); }
-.orc-field { margin-bottom: .8rem; }
-.orc-field label { display: block; font-size: .75rem; font-weight: 700; margin-bottom: .3rem; color: var(--text-secondary); }
-.orc-field input, .orc-field textarea, .orc-field select { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 10px; color: var(--text-primary); padding: .7rem .85rem; font-size: .88rem; font-family: inherit; }
-.orc-field input:focus, .orc-field textarea:focus, .orc-field select:focus { outline: none; border-color: var(--accent); }
-.orc-field textarea { resize: vertical; min-height: 80px; }
-.orc-actions { display: flex; gap: .7rem; margin-top: 1.1rem; }
-.orc-actions button { flex: 1; padding: .85rem 1rem; border-radius: 10px; font-size: .88rem; font-weight: 700; cursor: pointer; border: none; font-family: inherit; }
-.orc-send { background: var(--gradient-safe); color: #fff; }
-.orc-send:disabled { opacity: .55; cursor: wait; }
-.orc-cancel { background: transparent; border: 1px solid var(--border) !important; color: var(--text-secondary); }
-.orc-msg { margin-top: .9rem; font-size: .8rem; font-weight: 600; border-radius: 10px; padding: .75rem .9rem; line-height: 1.5; display: none; }
-.orc-msg.ok { display: block; border: 1px solid rgba(34,197,94,.4); background: rgba(34,197,94,.12); color: #4ade80; }
-.orc-msg.err { display: block; border: 1px solid rgba(239,68,68,.4); background: rgba(239,68,68,.12); color: #f87171; }
-@media (max-width: 480px) { .orc-box { padding: 1.2rem; } }
-</style>
-<div class="orc-overlay" id="orc-overlay">
-  <div class="orc-box" role="dialog" aria-modal="true" aria-labelledby="orc-title">
-    <div class="orc-head">
-      <div>
-        <h3 id="orc-title">&#128274; Solicitar Orcamento Gratuito</h3>
-        <p>Alarmes monitorados, cercas eletricas e cameras de seguranca para sua residencia. Preencha e retornaremos o contato.</p>
-      </div>
-      <button type="button" class="orc-close" id="orc-close" aria-label="Fechar">&times;</button>
-    </div>
-    <form id="orc-form" novalidate>
-      <div class="orc-field">
-        <label for="orc-nome">Seu nome *</label>
-        <input type="text" id="orc-nome" name="nome" required maxlength="80" placeholder="Nome completo">
-      </div>
-      <div class="orc-field">
-        <label for="orc-contato">E-mail ou WhatsApp *</label>
-        <input type="text" id="orc-contato" name="contato" required maxlength="120" placeholder="ex.: (11) 99999-9999 ou voce@email.com">
-      </div>
-      <div class="orc-field">
-        <label for="orc-cidade">Cidade / Bairro</label>
-        <input type="text" id="orc-cidade" name="cidade" maxlength="120" placeholder="Onde fica a residencia">
-      </div>
-      <div class="orc-field">
-        <label for="orc-servico">Servico de interesse</label>
-        <select id="orc-servico" name="servico">
-          <option value="Alarme monitorado">Alarme monitorado</option>
-          <option value="Cameras de seguranca">Cameras de seguranca</option>
-          <option value="Cerca eletrica">Cerca eletrica</option>
-          <option value="Pacote completo">Pacote completo (alarme + cameras + cerca)</option>
-          <option value="Outro">Outro</option>
-        </select>
-      </div>
-      <div class="orc-field">
-        <label for="orc-msg">Mensagem (opcional)</label>
-        <textarea id="orc-msg-field" name="mensagem" maxlength="500" placeholder="Conte um pouco do que precisa..."></textarea>
-      </div>
-      <div class="orc-msg" id="orc-msg"></div>
-      <div class="orc-actions">
-        <button type="button" class="orc-cancel" id="orc-cancel">Cancelar</button>
-        <button type="submit" class="orc-send" id="orc-send">Enviar pedido</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- ===== MODAL: GPS DE ESTRADAS ===== -->
 <style>
 .gps-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 2400; opacity: 0; pointer-events: none; transition: opacity .25s; padding: 1rem; }
@@ -2572,42 +2500,39 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   <div class="gps-box" role="dialog" aria-modal="true" aria-labelledby="gps-title">
     <div class="gps-head">
       <div>
-        <h3 id="gps-title">&#128266; GPS de Estradas</h3>
-        <p>Trace a rota ate seu destino e receba navegacao guiada por voz, passo a passo.</p>
+        <h3 id="gps-title">GPS de Estradas</h3>
+        <p>Calcule a rota, veja o mapa e siga as instruções. O uso da localização é opcional e depende da sua autorização.</p>
       </div>
       <button type="button" class="gps-close" id="gps-close" aria-label="Fechar">&times;</button>
     </div>
-
     <div class="gps-field">
-      <label for="gps-origem">Origem</label>
-      <div class="gps-inputrow">
-        <input type="text" id="gps-origem" maxlength="140" placeholder="Cidade, rodovia ou endereco de partida" autocomplete="off">
-        <button type="button" class="gps-fixbtn" id="gps-origem-fix" title="Usar minha localizacao" aria-label="Usar minha localizacao">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
-        </button>
-      </div>
+      <label for="gps-origin">Origem</label>
+      <select id="gps-origin" style="width:100%;padding:.7rem;border:1px solid var(--border);border-radius:10px;background:var(--bg-secondary);color:var(--text-primary);font:inherit;">
+        <option value="manual">Digitar endereço</option>
+        <option value="current">Usar endereço da consulta</option>
+        <option value="gps">Usar minha localização</option>
+      </select>
+      <span id="gps-origin-current" hidden></span>
     </div>
-
     <div class="gps-field">
-      <label for="gps-destino">Destino</label>
-      <div class="gps-inputrow">
-        <input type="text" id="gps-destino" maxlength="140" placeholder="Para onde voce quer ir?" autocomplete="off">
-      </div>
+      <label for="gps-origin-input">Endereço de partida</label>
+      <div class="gps-inputrow"><input type="text" id="gps-origin-input" maxlength="180" placeholder="Ex.: Av. Paulista, 1000, São Paulo" autocomplete="street-address"></div>
     </div>
-
-    <button type="button" class="gps-trace" id="gps-trace">Tracar Rota</button>
-
+    <div class="gps-field">
+      <label for="gps-dest-input">Destino</label>
+      <div class="gps-inputrow"><input type="text" id="gps-dest-input" maxlength="180" placeholder="Ex.: Campinas, SP" autocomplete="off"></div>
+    </div>
+    <button type="button" class="gps-trace" id="gps-calculate">Traçar rota</button>
+    <div id="gps-map" aria-label="Mapa da rota" style="height:320px;margin-top:1rem;border-radius:12px;background:#e5e7eb;position:relative;z-index:0;"></div>
     <div class="gps-summary" id="gps-summary" role="status"></div>
-    <ol class="gps-steps" id="gps-steps"></ol>
-
+    <div id="gps-steps" style="display:none;"><h4>Passo a passo</h4><ol class="gps-steps" id="gps-steps-list" style="display:block;"></ol></div>
     <div class="gps-navrow">
-      <button type="button" class="gps-nav-start" id="gps-nav-start">Iniciar Navegacao</button>
-      <button type="button" class="gps-nav-stop" id="gps-nav-stop" style="display:none;">Parar Navegacao</button>
-      <button type="button" class="gps-sound" id="gps-sound">Voz: LIGADA</button>
+      <button type="button" class="gps-nav-start" id="gps-nav-start" style="display:none;">Iniciar acompanhamento</button>
+      <button type="button" class="gps-nav-stop" id="gps-nav-stop" style="display:none;">Parar acompanhamento</button>
+      <button type="button" class="gps-sound" id="gps-sound">Voz</button>
     </div>
-
-    <div class="gps-status" id="gps-status" role="status"></div>
-    <p class="gps-note">Rotas calculadas com dados abertos do OpenStreetMap (OSRM). Durante a rota e a navegacao voce recebe <b>avisos automaticos de camaras, radares e pedagios</b> a frente, com limite de velocidade quando disponivel. <b>Funciona offline:</b> apos tracar a rota, a navegacao por voz e o mapa continuam ativos mesmo sem internet &mdash; os dados ficam salvos no seu aparelho. Use com responsabilidade e atencao ao volante &mdash; a navegacao por voz precisa de GPS ativo no aparelho.</p>
+    <div class="gps-status" id="gps-status" role="status" aria-live="polite"></div>
+    <p class="gps-note">Rotas e instruções: OSRM/OpenStreetMap. Distâncias e tempos são estimativas, sem trânsito em tempo real. A localização autorizada é usada apenas para calcular ou acompanhar esta rota e não é guardada pelo portal. Se negar o acesso, digite a origem. Não use o celular enquanto dirige.</p>
   </div>
 </div>
 
@@ -2685,39 +2610,7 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
 .track-card .tc-link { color: var(--accent); font-size: .82rem; font-weight: 700; }
 .track-note { margin-top: .9rem; font-size: .74rem; color: var(--text-muted); background: rgba(59,130,246,.06); border: 1px solid rgba(59,130,246,.18); border-radius: 10px; padding: .7rem .9rem; line-height: 1.5; }
 </style>
-<section class="track-section" id="rastreamento">
-  <div class="track-header">
-    <span style="font-size:1.5rem;">&#128225;</span>
-    <h2>Rastreamento Seguro: Carros, Pessoas e Pets</h2>
-  </div>
-  <div class="track-grid">
-    <a class="track-card carros" href="noticias.html#rastreadores-2026">
-      <div class="tc-icon">&#128663;</div>
-      <span class="tc-tag">Ve&iacute;culos</span>
-      <h3>Rastreie seu carro</h3>
-      <p><strong>Simples:</strong> um rastreador GPS veicular instalado por profissional (ou uma tag Bluetooth tipo SmartTag/AirTag escondida no carro) + aplicativo no celular mostra a posi&ccedil;&atilde;o em tempo real, com cerca virtual e alerta de movimento.</p>
-      <p><strong>Seguro:</strong> em caso de roubo, compartilhe a localiza&ccedil;&atilde;o direto com a pol&iacute;cia e a seguradora &mdash; nunca persiga o ve&iacute;culo sozinho.</p>
-      <span class="tc-link">Ver guia completo de rastreadores &rarr;</span>
-    </a>
-    <a class="track-card pessoas" href="noticias.html#wearables-sos-2026">
-      <div class="tc-icon">&#129333;</div>
-      <span class="tc-tag">Fam&iacute;lia</span>
-      <h3>Acompanhe quem voc&ecirc; ama</h3>
-      <p><strong>Simples:</strong> rel&oacute;gios infantis com GPS e bot&atilde;o SOS, wearables para idosos e o compartilhamento de localiza&ccedil;&atilde;o do pr&oacute;prio celular (Google Maps, Find My ou WhatsApp) por tempo determinado.</p>
-      <p><strong>Seguro:</strong> sempre <u>com o conhecimento e consentimento</u> da pessoa monitorada. Rastrear algu&eacute;m sem autoriza&ccedil;&atilde;o &eacute; crime (Lei 14.132/2021).</p>
-      <span class="tc-link">Conhecer os wearables com SOS &rarr;</span>
-    </a>
-    <a class="track-card pets" href="noticias.html#pets-gps-2026">
-      <div class="tc-icon">&#128062;</div>
-      <span class="tc-tag">Pets</span>
-      <h3>N&atilde;o perca seu pet</h3>
-      <p><strong>Simples:</strong> coleira ou pingente GPS leve, com bateria de dias e cerca virtual: se o pet sair da &aacute;rea definida, o celular toca na hora.</p>
-      <p><strong>Seguro:</strong> escolha dispositivos &agrave; prova d&rsquo;&aacute;gua e com col&aacute;rgio confort&aacute;vel; cadastre tamb&eacute;m a microchip do pet no banco nacional de animais.</p>
-      <span class="tc-link">Ver as melhores coleiras GPS &rarr;</span>
-    </a>
-  </div>
-  <p class="track-note">&#9878;&#65039; <strong>Importante:</strong> rastreamento &eacute; uma ferramenta de prote&ccedil;&atilde;o. Use apenas em bens seus ou com consentimento das pessoas. O uso indevido para vigiar parceiros, funcion&aacute;rios ou terceiros sem autoriza&ccedil;&atilde;o configura crime de persegui&ccedil;&atilde;o (stalking) e viola a LGPD.</p>
-</section>
+
 
 <section class="news-section" id="news-section">
   <div class="news-header">
@@ -2726,57 +2619,6 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     <span class="news-badge">Atualiza&ccedil;&atilde;o autom&aacute;tica</span>
     <a class="news-all" href="noticias.html">Ver todas as not&iacute;cias &rarr;</a>
   </div>
-  <div class="news-list">
-    <a class="news-item" href="noticias.html#cameras-ia-2026">
-      <div class="ni-top"><span class="news-tag tec">Tecnologia</span><span class="news-date">Set 2026</span></div>
-      <h3>C&acirc;meras com IA: a nova gera&ccedil;&atilde;o que distingue pessoas de ve&iacute;culos</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#preditivo-privacidade">
-      <div class="ni-top"><span class="news-tag deb">Debate</span><span class="news-date">Set 2026</span></div>
-      <h3>Policiamento preditivo: c&acirc;meras que ajudam a prever crimes &mdash; e o debate sobre privacidade</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#apps-protecao-pessoal">
-      <div class="ni-top"><span class="news-tag pro">Prote&ccedil;&atilde;o</span><span class="news-date">Set 2026</span></div>
-      <h3>Apps de prote&ccedil;&atilde;o pessoal: sua seguran&ccedil;a no bolso</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#protecao-colaborativa">
-      <div class="ni-top"><span class="news-tag ten">Tend&ecirc;ncia</span><span class="news-date">Set 2026</span></div>
-      <h3>Prote&ccedil;&atilde;o urbana colaborativa: vizinhos conectados deixam de ser ilhas</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#carros-conectados-ia-2026">
-      <div class="ni-top"><span class="news-tag aut">Automotivo</span><span class="news-date">Set 2026</span></div>
-      <h3>Carros conectados com IA: seu ve&iacute;culo virou um assistente de seguran&ccedil;a</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#rastreadores-2026">
-      <div class="ni-top"><span class="news-tag aut">Automotivo</span><span class="news-date">Set 2026</span></div>
-      <h3>Rastreadores com bloqueio remoto: a diferen&ccedil;a entre perder e recuperar o carro</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#wearables-sos-2026">
-      <div class="ni-top"><span class="news-tag pro">Prote&ccedil;&atilde;o</span><span class="news-date">Set 2026</span></div>
-      <h3>Rel&oacute;gios que pedem socorro sozinhos: a seguran&ccedil;a que voc&ecirc; veste</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#pets-gps-2026">
-      <div class="ni-top"><span class="news-tag pet">Pets</span><span class="news-date">Set 2026</span></div>
-      <h3>Pets protegidos: coleiras GPS com cerca virtual e alerta de fuga</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#bikes-smart-2026">
-      <div class="ni-top"><span class="news-tag bike">Bikes</span><span class="news-date">Set 2026</span></div>
-      <h3>Bike protegida: trava dupla, rastreador escondido e mapa de risco</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
-    <a class="news-item" href="noticias.html#motos-antifurto-2026">
-      <div class="ni-top"><span class="news-tag moto">Motos</span><span class="news-date">Set 2026</span></div>
-      <h3>Roubo de moto cresce 20% e a tecnologia responde com bloqueio</h3>
-      <span class="ni-arrow">Ler not&iacute;cia completa &rarr;</span>
-    </a>
   </div>
 
   <!-- FEED AUTOMÁTICO (mini) -->
@@ -2785,7 +2627,6 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
       <span style="font-size:1.1rem;">&#128246;</span>
       <strong style="font-size:1.02rem;" id="feed-titulo">&Uacute;ltimas do Brasil e do Mundo</strong>
       <span class="feed-pais" id="feed-pais">&#127463;&#127479; Brasil</span>
-      <span id="feed-clock" title="Hor&aacute;rio local do pa&iacute;s selecionado" style="display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,.12);color:#93c5fd;border:1px solid rgba(59,130,246,.3);font-size:.62rem;font-weight:700;padding:3px 10px;border-radius:20px;font-family:'JetBrains Mono',monospace;">&#128337; --:--</span>
       <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(34,197,94,.12);color:#4ade80;border:1px solid rgba(34,197,94,.3);font-size:.6rem;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.08em;">
         <span style="width:6px;height:6px;border-radius:50%;background:#4ade80;animation:feedpulse2 2s infinite;"></span> Auto
       </span>
@@ -2804,38 +2645,14 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
     #feed-grid-index .feed-item h3 { font-size:.9rem;font-weight:700;line-height:1.4;color:var(--text-primary); }
     #feed-grid-index .fi-src { font-size:.66rem;color:var(--text-muted);font-style:italic; }
     #feed-grid-index .fi-arrow { font-size:.74rem;color:var(--accent);font-weight:600;margin-top:auto; }
+    /* O seletor horizontal substitui as colunas laterais que cobriam os controles. */
+    .flags-column { display: none !important; }
     </style>
     <p style="margin-top:.6rem;font-size:.7rem;color:var(--text-muted);text-align:center;">Manchetes reais do Google Not&iacute;cias, na edi&ccedil;&atilde;o do pa&iacute;s selecionado nas bandeiras.</p>
   </div>
 
   <p class="news-note">Conte&uacute;do informativo baseado em fontes p&uacute;blicas. O Portal Seguran&ccedil;a Global n&atilde;o fabrica equipamentos nem opera servi&ccedil;os de monitoramento.</p>
 </section>
-<!-- NEWSLETTER -->
-<style>
-.nl-section { max-width: 720px; margin: 0 auto 2rem; padding: 0 1rem; }
-.nl-box { background: linear-gradient(135deg, rgba(59,130,246,.12), rgba(99,102,241,.08)); border: 1px solid rgba(59,130,246,.25); border-radius: var(--radius-lg); padding: 1.6rem; text-align: center; }
-.nl-box h2 { font-size: 1.2rem; font-weight: 800; margin-bottom: .35rem; }
-.nl-box p { color: var(--text-secondary); font-size: .85rem; margin-bottom: 1rem; }
-.nl-form { display: flex; gap: .6rem; max-width: 420px; margin: 0 auto; }
-.nl-form input[type=email] { flex: 1; padding: .75rem 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary); font-size: .9rem; outline: none; }
-.nl-form input[type=email]:focus { border-color: var(--accent); }
-.nl-form button { padding: .75rem 1.4rem; border-radius: 10px; border: none; background: var(--gradient-accent); color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer; }
-.nl-note { font-size: .72rem; color: var(--text-muted); margin-top: .7rem; }
-@media (max-width: 640px) { .nl-form { flex-direction: column; } }
-</style>
-<section class="nl-section" id="newsletter">
-  <div class="nl-box">
-    <h2>&#128233; Receba novidades de seguran&ccedil;a</h2>
-    <p>Artigos, an&aacute;lises e dicas pr&aacute;ticas de prote&ccedil;&atilde;o. Sem spam, s&oacute; o que importa.</p>
-    <form class="nl-form" id="nl-form" novalidate>
-      <input type="email" name="email" required placeholder="Seu melhor e-mail" aria-label="Seu e-mail">
-      <button type="submit" id="nl-btn">Inscrever-se</button>
-    </form>
-    <div id="nl-msg" role="status" style="display:none;margin:.8rem auto 0;max-width:420px;padding:.8rem 1rem;border-radius:10px;font-size:.85rem;font-weight:600;line-height:1.5;text-align:center;"></div>
-    <p class="nl-note">Seus dados ficam seguros e voc&ecirc; pode sair da lista quando quiser.</p>
-  </div>
-</section>
-
 <!-- FOOTER -->
 <footer class="footer">
   Portal Segurança Global &copy; 2026 &mdash; portalsegurancaglobal.com.br<br>
@@ -2847,7 +2664,9 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   <a href="zona-rural.html" style="color:var(--text-secondary);text-decoration:none;">Zona Rural</a> &bull;
   <a href="constituicao.html" style="color:var(--text-secondary);text-decoration:none;">Constitui&ccedil;&atilde;o</a> &bull;
   <a href="caminhada-segura.html" style="color:var(--text-secondary);text-decoration:none;">Caminhada Segura</a> &bull;
-  <a href="quem-somos.html" style="color:var(--text-secondary);text-decoration:none;">Quem Somos</a>
+  <a href="quem-somos.html" style="color:var(--text-secondary);text-decoration:none;">Quem Somos</a> &bull;
+  <a href="privacidade.html" style="color:var(--text-secondary);text-decoration:none;">Privacidade / LGPD</a> &bull;
+  <a href="termos.html" style="color:var(--text-secondary);text-decoration:none;">Termos de Uso</a>
 </footer>
 
 <!-- BOTAO VOLTAR AO TOPO (celular) -->
@@ -2859,287 +2678,8 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
   <span class="gps-fab-txt">GPS</span>
 </button>
 
-<script defer src="app.js?v=acesso-gratuito-2026-12-16"></script>
-<script>
-(function(){
-  var EDICOES={
-  br:{h:'pt-BR',g:'BR',c:'BR:pt-419',n:'Brasil',q:'pt'},
-  us:{h:'en-US',g:'US',c:'US:en',n:'Estados Unidos',q:'en'},
-  ca:{h:'en-CA',g:'CA',c:'CA:en',n:'Canadá',q:'en'},
-  mx:{h:'es-419',g:'MX',c:'MX:es',n:'México',q:'es'},
-  ar:{h:'es-419',g:'AR',c:'AR:es',n:'Argentina',q:'es'},
-  co:{h:'es-419',g:'CO',c:'CO:es',n:'Colômbia',q:'es'},
-  cl:{h:'es-419',g:'CL',c:'CL:es',n:'Chile',q:'es'},
-  pe:{h:'es-419',g:'PE',c:'PE:es',n:'Peru',q:'es'},
-  uy:{h:'es-419',g:'UY',c:'UY:es',n:'Uruguai',q:'es'},
-  py:{h:'es-419',g:'PY',c:'PY:es',n:'Paraguai',q:'es'},
-  ve:{h:'es-419',g:'VE',c:'VE:es',n:'Venezuela',q:'es'},
-  bo:{h:'es-419',g:'BO',c:'BO:es',n:'Bolívia',q:'es'},
-  ec:{h:'es-419',g:'EC',c:'EC:es',n:'Equador',q:'es'},
-  cu:{h:'es-419',g:'CU',c:'CU:es',n:'Cuba',q:'es'},
-  pa:{h:'es-419',g:'PA',c:'PA:es',n:'Panamá',q:'es'},
-  cr:{h:'es-419',g:'CR',c:'CR:es',n:'Costa Rica',q:'es'},
-  pt:{h:'pt-PT',g:'PT',c:'PT:pt-150',n:'Portugal',q:'pt'},
-  gb:{h:'en-GB',g:'GB',c:'GB:en',n:'Reino Unido',q:'en'},
-  ie:{h:'en',g:'IE',c:'IE:en',n:'Irlanda',q:'en'},
-  es:{h:'es',g:'ES',c:'ES:es',n:'Espanha',q:'es'},
-  fr:{h:'fr',g:'FR',c:'FR:fr',n:'França',q:'fr'},
-  be:{h:'fr',g:'BE',c:'BE:fr',n:'Bélgica',q:'fr'},
-  de:{h:'de',g:'DE',c:'DE:de',n:'Alemanha',q:'de'},
-  at:{h:'de',g:'AT',c:'AT:de',n:'Áustria',q:'de'},
-  ch:{h:'de',g:'CH',c:'CH:de',n:'Suíça',q:'de'},
-  it:{h:'it',g:'IT',c:'IT:it',n:'Itália',q:'it'},
-  nl:{h:'nl',g:'NL',c:'NL:nl',n:'Holanda',q:'en'},
-  se:{h:'sv',g:'SE',c:'SE:sv',n:'Suécia',q:'en'},
-  dk:{h:'da',g:'DK',c:'DK:da',n:'Dinamarca',q:'en'},
-  fi:{h:'fi',g:'FI',c:'FI:fi',n:'Finlândia',q:'en'},
-  no:{h:'no',g:'NO',c:'NO:no',n:'Noruega',q:'en'},
-  pl:{h:'pl',g:'PL',c:'PL:pl',n:'Polônia',q:'en'},
-  ua:{h:'uk',g:'UA',c:'UA:uk',n:'Ucrânia',q:'en'},
-  gr:{h:'el',g:'GR',c:'GR:el',n:'Grécia',q:'en'},
-  cz:{h:'cs',g:'CZ',c:'CZ:cs',n:'Rep. Tcheca',q:'en'},
-  ro:{h:'ro',g:'RO',c:'RO:ro',n:'Romênia',q:'en'},
-  hu:{h:'hu',g:'HU',c:'HU:hu',n:'Hungria',q:'en'},
-  hr:{h:'hr',g:'HR',c:'HR:hr',n:'Croácia',q:'en'},
-  jp:{h:'ja',g:'JP',c:'JP:ja',n:'Japão',q:'ja'},
-  cn:{h:'zh-Hans',g:'CN',c:'CN:zh-Hans',n:'China',q:'zh'},
-  kr:{h:'ko',g:'KR',c:'KR:ko',n:'Coreia do Sul',q:'ko'},
-  kp:{h:'ko',g:'KR',c:'KR:ko',n:'Coreia do Norte',q:'ko'},
-  in:{h:'en-IN',g:'IN',c:'IN:en',n:'Índia',q:'en'},
-  au:{h:'en-AU',g:'AU',c:'AU:en',n:'Austrália',q:'en'},
-  nz:{h:'en',g:'NZ',c:'NZ:en',n:'Nova Zelândia',q:'en'},
-  id:{h:'id',g:'ID',c:'ID:id',n:'Indonésia',q:'en'},
-  th:{h:'th',g:'TH',c:'TH:th',n:'Tailândia',q:'en'},
-  vn:{h:'vi',g:'VN',c:'VN:vi',n:'Vietnã',q:'en'},
-  ph:{h:'en',g:'PH',c:'PH:en',n:'Filipinas',q:'en'},
-  my:{h:'en',g:'MY',c:'MY:en',n:'Malásia',q:'en'},
-  sg:{h:'en',g:'SG',c:'SG:en',n:'Singapura',q:'en'},
-  pk:{h:'en',g:'PK',c:'PK:en',n:'Paquistão',q:'en'},
-  tr:{h:'tr',g:'TR',c:'TR:tr',n:'Turquia',q:'en'},
-  ir:{h:'fa',g:'IR',c:'IR:fa',n:'Irã',q:'en'},
-  iq:{h:'ar',g:'IQ',c:'IQ:ar',n:'Iraque',q:'ar'},
-  jo:{h:'ar',g:'JO',c:'JO:ar',n:'Jordânia',q:'ar'},
-  bd:{h:'bn',g:'BD',c:'BD:bn',n:'Bangladesh',q:'en'},
-  il:{h:'en',g:'IL',c:'IL:en',n:'Israel',q:'en'},
-  sa:{h:'ar',g:'SA',c:'SA:ar',n:'Arábia Saudita',q:'ar'},
-  ae:{h:'ar',g:'AE',c:'AE:ar',n:'Emirados Árabes',q:'ar'},
-  qa:{h:'ar',g:'QA',c:'QA:ar',n:'Qatar',q:'ar'},
-  eg:{h:'ar',g:'EG',c:'EG:ar',n:'Egito',q:'ar'},
-  ma:{h:'fr',g:'MA',c:'MA:fr',n:'Marrocos',q:'fr'},
-  za:{h:'en',g:'ZA',c:'ZA:en',n:'África do Sul',q:'en'},
-  ng:{h:'en',g:'NG',c:'NG:en',n:'Nigéria',q:'en'},
-  ke:{h:'en',g:'KE',c:'KE:en',n:'Quênia',q:'en'},
-  et:{h:'en',g:'ET',c:'ET:en',n:'Etiópia',q:'en'},
-  gh:{h:'en',g:'GH',c:'GH:en',n:'Gana',q:'en'},
-  tz:{h:'sw',g:'TZ',c:'TZ:sw',n:'Tanzânia',q:'en'},
-  ao:{h:'pt-PT',g:'AO',c:'AO:pt-150',n:'Angola',q:'pt'},
-  mz:{h:'pt-PT',g:'MZ',c:'MZ:pt-150',n:'Moçambique',q:'pt'},
-  en:{h:'en-US',g:'US',c:'US:en',n:'Mundo (inglês)',q:'en'}
-};
+<script defer src="app.js?v=correcoes-reais-2026-12-16"></script>
 
-  var CONSULTAS={
-  pt:[
-    {q:'seguranca publica cameras vigilancia',l:'Segurança',t:'tec',w:'7d'},
-    {q:'roubo furto veiculos rastreador',l:'Automotivo',t:'aut',w:'14d'},
-    {q:'aplicativo protecao seguranca pessoal',l:'Proteção',t:'pro',w:0},
-    {q:'coleira GPS pet cachorro gato perdido',l:'Pets',t:'pet',w:'30d'},
-    {q:'furto roubo bicicleta trava',l:'Bikes',t:'bike',w:'30d'},
-    {q:'roubo furto moto rastreador antifurto',l:'Motos',t:'moto',w:'14d'},
-  ],
-  en:[
-    {q:'public safety security cameras surveillance',l:'Security',t:'tec',w:'7d'},
-    {q:'car theft vehicle tracker stolen',l:'Vehicles',t:'aut',w:'14d'},
-    {q:'personal safety protection app',l:'Protection',t:'pro',w:0},
-    {q:'pet GPS tracker dog cat lost',l:'Pets',t:'pet',w:'30d'},
-    {q:'bicycle theft bike lock stolen',l:'Bikes',t:'bike',w:'30d'},
-    {q:'motorcycle theft anti-theft tracker',l:'Motorcycles',t:'moto',w:'14d'},
-  ],
-  es:[
-    {q:'seguridad publica camaras vigilancia',l:'Seguridad',t:'tec',w:'7d'},
-    {q:'robo coches vehiculos rastreador',l:'Vehículos',t:'aut',w:'14d'},
-    {q:'app proteccion personal seguridad',l:'Protección',t:'pro',w:0},
-    {q:'collar GPS perro gato perdido',l:'Mascotas',t:'pet',w:'30d'},
-    {q:'robo bicicletas candado',l:'Bicicletas',t:'bike',w:'30d'},
-    {q:'robo motos rastreador antirrobo',l:'Motos',t:'moto',w:'14d'},
-  ],
-  fr:[
-    {q:'securite publique cameras videosurveillance',l:'Sécurité',t:'tec',w:'7d'},
-    {q:'vol voitures vehicules traceur',l:'Véhicules',t:'aut',w:'14d'},
-    {q:'application securite protection personnelle',l:'Protection',t:'pro',w:0},
-    {q:'collier GPS chien chat perdu',l:'Animaux',t:'pet',w:'30d'},
-    {q:'vol velos antivol',l:'Vélos',t:'bike',w:'30d'},
-    {q:'vol motos traceur antivol',l:'Motos',t:'moto',w:'14d'},
-  ],
-  de:[
-    {q:'oeffentliche sicherheit ueberwachungskameras',l:'Sicherheit',t:'tec',w:'7d'},
-    {q:'autodiebstahl kfz ortungsgeraet',l:'Fahrzeuge',t:'aut',w:'14d'},
-    {q:'sicherheitsapp personenschutz',l:'Schutz',t:'pro',w:0},
-    {q:'GPS tracker hund vermisst',l:'Haustiere',t:'pet',w:'30d'},
-    {q:'fahrraddiebstahl schloss',l:'Fahrräder',t:'bike',w:'30d'},
-    {q:'motorraddiebstahl diebstahlschutz',l:'Motorräder',t:'moto',w:'14d'},
-  ],
-  it:[
-    {q:'sicurezza pubblica telecamere videosorveglianza',l:'Sicurezza',t:'tec',w:'7d'},
-    {q:'furti auto veicoli localizzatore',l:'Veicoli',t:'aut',w:'14d'},
-    {q:'app sicurezza protezione personale',l:'Protezione',t:'pro',w:0},
-    {q:'collare GPS cane gatto smarrito',l:'Animali',t:'pet',w:'30d'},
-    {q:'furto biciclette lucchetto',l:'Bici',t:'bike',w:'30d'},
-    {q:'furto moto localizzatore antifurto',l:'Moto',t:'moto',w:'14d'},
-  ],
-  ja:[
-    {q:'防犯カメラ 治安',l:'安全',t:'tec',w:'7d'},
-    {q:'車 盗難 GPS',l:'車両',t:'aut',w:'14d'},
-    {q:'防犯ブザー アプリ 安全',l:'保護',t:'pro',w:0},
-    {q:'犬 猫 迷子 GPS',l:'ペット',t:'pet',w:'30d'},
-    {q:'自転車 盗難 鍵',l:'自転車',t:'bike',w:'30d'},
-    {q:'バイク 盗難 防盗',l:'バイク',t:'moto',w:'14d'},
-  ],
-  zh:[
-    {q:'公共安全 监控摄像',l:'安全',t:'tec',w:'7d'},
-    {q:'汽车 盗窃 追踪',l:'汽车',t:'aut',w:'14d'},
-    {q:'个人防护 安全应用',l:'保护',t:'pro',w:0},
-    {q:'宠物 GPS 走失',l:'宠物',t:'pet',w:'30d'},
-    {q:'自行车 被盗 车锁',l:'自行车',t:'bike',w:'30d'},
-    {q:'摩托车 盗窃 防盗',l:'摩托车',t:'moto',w:'14d'},
-  ],
-  ru:[
-    {q:'общественная безопасность камеры наблюдения',l:'Безопасность',t:'tec',w:'7d'},
-    {q:'угон автомобилей маячок GPS',l:'Авто',t:'aut',w:'14d'},
-    {q:'приложение личная безопасность',l:'Защита',t:'pro',w:0},
-    {q:'GPS ошейник собака пропала',l:'Питомцы',t:'pet',w:'30d'},
-    {q:'кража велосипедов замок',l:'Велосипеды',t:'bike',w:'30d'},
-    {q:'угон мотоциклов сигнализация',l:'Мото',t:'moto',w:'14d'},
-  ],
-  ar:[
-    {q:'الأمن العام كاميرات المراقبة',l:'الأمن',t:'tec',w:'7d'},
-    {q:'سرقة السيارات جهاز تتبع',l:'سيارات',t:'aut',w:'14d'},
-    {q:'تطبيق الحماية الشخصية',l:'حماية',t:'pro',w:0},
-    {q:'طوق GPS كلب ضائع',l:'حيوانات',t:'pet',w:'30d'},
-    {q:'سرقة الدراجات الهوائية قفل',l:'دراجات',t:'bike',w:'30d'},
-    {q:'سرقة الدراجات النارية',l:'دراجات نارية',t:'moto',w:'14d'},
-  ],
-  ko:[
-    {q:'공안 CCTV 치안',l:'안전',t:'tec',w:'7d'},
-    {q:'차량 절도 트래커',l:'차량',t:'aut',w:'14d'},
-    {q:'안전 앱 여성 보호',l:'보호',t:'pro',w:0},
-    {q:'강아지 실종 GPS',l:'반려동물',t:'pet',w:'30d'},
-    {q:'자전거 도난 잠금장치',l:'자전거',t:'bike',w:'30d'},
-    {q:'오토바이 도난',l:'오토바이',t:'moto',w:'14d'},
-  ],
-  0:[]
-};
-  var PROXY_RAW='https://api.allorigins.win/raw?url=';
-  var PROXY_JSON='https://api.rss2json.com/v1/api.json?rss_url=';
-  var LANG_PAIS={'pt-BR':'br','en-US':'us','es':'es','fr':'fr','de':'de','it':'it','ja':'jp','zh':'cn','ru':'ru','ar':'sa','ko':'kr'};
-
-  function bandeira(cc){
-    try { return String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(function(ch){ return 127397+ch.charCodeAt(0); })); }
-    catch(e){ return ''; }
-  }
-  function paisAtual(){
-    try { var s=localStorage.getItem('psg_feed_pais'); if (s && EDICOES[s]) return s; } catch(e){}
-    return 'br';
-  }
-  function feedUrl(f,ed){
-    var q=encodeURIComponent(f.q+(f.w?' when:'+f.w:''));
-    return 'https://news.google.com/rss/search?q='+q+'&hl='+ed.h+'&gl='+ed.g+'&ceid='+ed.c;
-  }
-  function fetchAllOrigins(f,ed){
-    return fetch(PROXY_RAW+encodeURIComponent(feedUrl(f,ed))+'&_t='+encodeURIComponent(new Date().toISOString().slice(0,13)))
-      .then(function(r){ return r.text(); }).then(function(xml){ return parseXml(xml,f); });
-  }
-  function fetchRss2Json(f,ed){
-    return fetch(PROXY_JSON+encodeURIComponent(feedUrl(f,ed))).then(function(r){ return r.json(); }).then(function(j){
-      if (!j || !j.items) return [];
-      return j.items.map(function(it){ return {title:it.title,link:it.link,date:it.pubDate,label:f.l,tag:f.t,source:(j.feed&&j.feed.title)||''}; });
-    });
-  }
-  function parseXml(xml,f){
-    try {
-      var doc=new DOMParser().parseFromString(xml,'text/xml');
-      var items=doc.querySelectorAll('item');
-      var out=[];
-      for (var i=0;i<items.length;i++){
-        var t=items[i].querySelector('title'), l=items[i].querySelector('link'), d=items[i].querySelector('pubDate'), s=items[i].querySelector('source');
-        if (!t) continue;
-        var titulo=t.textContent, fonte=s?s.textContent:'';
-        if (!fonte && titulo.lastIndexOf(' - ') > 10){ fonte=titulo.slice(titulo.lastIndexOf(' - ')+3); titulo=titulo.slice(0,titulo.lastIndexOf(' - ')); }
-        out.push({title:titulo, link:l?l.textContent:'#', date:d?d.textContent:'', label:f.l, tag:f.t, source:fonte});
-      }
-      return out;
-    } catch(e){ return []; }
-  }
-  function fmtData(iso,loc){
-    try { var d=new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(loc,{day:'2-digit',month:'short'}); } catch(e){ return ''; }
-  }
-  function esc(s){
-    return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
-  }
-  function atualizarCabecalho(cc,ed){
-    var t=document.getElementById('feed-titulo');
-    if (t) t.textContent = (cc==='br') ? 'Últimas do Brasil e do Mundo' : ('Últimas notícias — '+bandeira(cc)+' '+ed.n);
-    var b=document.getElementById('feed-pais');
-    if (b) b.textContent = bandeira(cc)+' '+ed.n;
-  }
-  function carregarGrid(gridId,limite,cc,ed){
-    var grid=document.getElementById(gridId);
-    if (!grid) return Promise.resolve();
-    var fl=CONSULTAS[ed.q]||CONSULTAS.en;
-    var jobs=fl.map(function(f){
-      return fetchAllOrigins(f,ed).catch(function(){ return fetchRss2Json(f,ed); }).catch(function(){ return []; });
-    });
-    return Promise.all(jobs).then(function(res){
-      var todos=[], vistos={};
-      res.forEach(function(lista){ lista.forEach(function(n){
-        var k=n.title.toLowerCase().slice(0,80);
-        if (!vistos[k]){ vistos[k]=true; todos.push(n); }
-      });});
-      todos.sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
-      if (!todos.length){
-        grid.innerHTML='<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:.85rem;padding:1rem;">Não foi possível carregar as notícias agora. Volte em instantes.</p>';
-        return;
-      }
-      grid.innerHTML=todos.slice(0,limite).map(function(n){
-        return '<a class="feed-item" href="'+esc(n.link)+'" target="_blank" rel="noopener noreferrer">'+
-          '<div class="fi-top"><span class="news-tag '+esc(n.tag)+'">'+esc(n.label)+'</span>'+
-          '<span class="fi-date">'+fmtData(n.date,ed.h)+'</span></div>'+
-          '<h3>'+esc(n.title)+'</h3>'+
-          (n.source?'<span class="fi-src">'+esc(n.source)+'</span>':'')+
-          '<span class="fi-arrow">Ler na fonte →</span></a>';
-      }).join('');
-    });
-  }
-  function marcarFlag(cc){
-    document.querySelectorAll('.flag-item.selecionada').forEach(function(x){ x.classList.remove('selecionada'); });
-    var alvo=document.querySelector('.flag-item[data-pais="'+cc+'"]');
-    if (alvo) alvo.classList.add('selecionada');
-  }
-  function carregar(){
-    var cc=paisAtual(), ed=EDICOES[cc];
-    atualizarCabecalho(cc,ed);
-    marcarFlag(cc);
-    Promise.all([
-      carregarGrid('feed-grid-noticias',12,cc,ed),
-      carregarGrid('feed-grid-index',3,cc,ed)
-    ]).catch(function(){});
-  }
-  function definir(cc){
-    try { localStorage.setItem('psg_feed_pais',cc); } catch(e){}
-    carregar();
-  }
-  document.addEventListener('click',function(e){
-    if (!e.target || !e.target.closest) return;
-    var fi=e.target.closest('.flags-column .flag-item');
-    if (fi){ var cc=fi.getAttribute('data-pais'); if (cc && EDICOES[cc]){ definir(cc); } return; }
-    var lf=e.target.closest('.mobile-lang-bar .mlb-flag');
-    if (lf){ var cc2=LANG_PAIS[lf.getAttribute('data-lang')]; if (cc2 && EDICOES[cc2]){ definir(cc2); } }
-  });
-  function iniciar(){ carregar(); }
-  if (document.readyState!=='loading'){ iniciar(); } else { document.addEventListener('DOMContentLoaded',iniciar); }
-  // ATUALIZACAO AUTOMATICA: renova as noticias sozinho a cada 15 minutos
-  setInterval(function(){ try { carregar(); } catch(e){} }, 15*60*1000);
-})();
-</script>
 
 <!-- ============================================================ -->
 <!-- PAYWALL — modal de planos (abre quando o resumo gratis aparece) -->
@@ -3158,14 +2698,6 @@ html, body { font-family: 'Inter', sans-serif; background: var(--bg-primary); co
 .psg-btn{margin-top:12px;width:100%;cursor:pointer;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:.85rem;background:linear-gradient(90deg,#f59e0b,#f97316);color:#0a1128}
 .psg-btn.azul{background:linear-gradient(90deg,#1e3a8a,#3b82f6);color:#fff}
 </style>
-<div id="psg-paywall" class="psg-modal">
-  <div class="psg-modal-box">
-    <button class="psg-modal-close" data-psg-close aria-label="Fechar">&times;</button>
-    <h3 style="margin:0;color:#e8eefc;font-size:1.15rem">Consulta completa <span style="color:#f59e0b">gratuita</span></h3>
-    <p id="psg-paywall-msg" style="color:#8b95a8;font-size:.85rem;margin:8px 0 0">Entre ou crie sua conta grátis para consultar.</p>
-    <a class="psg-btn" href="login.html" style="display:inline-block;text-align:center;text-decoration:none">Entrar ou criar conta grátis</a>
-    <p style="color:#8b95a8;font-size:.72rem;margin:10px 0 0">Por enquanto, não há cobrança para usar o portal. Consulte os <a href="termos.html" style="color:#3b82f6">Termos de Uso</a> e a <a href="privacidade.html" style="color:#3b82f6">Política de Privacidade</a>.</p>
-  </div>
-</div>
+<script defer src="inicial.js?v=correcoes-reais-2026-12-16"></script>
 </body>
 </html>

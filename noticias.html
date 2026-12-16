@@ -3,599 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Central de Notícias de Segurança | Portal Segurança Global</title>
-<meta name="description" content="Notícias, análises e tendências em segurança: câmeras com IA, proteção pessoal, segurança automotiva, carros conectados e proteção urbana colaborativa.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Central de Notícias de Segurança | Portal Segurança Global">
-<meta property="og:description" content="Câmeras com IA, apps de proteção pessoal e as tendências de segurança urbana — explicadas de forma clara.">
-<link rel="canonical" href="https://portalsegurancaglobal.com.br/noticias.html">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Notícias de segurança com fonte e data e guias práticos identificados como conteúdo editorial.">
+<title>Notícias e guias | Portal Segurança Global</title>
 <style>
-:root {
-  --bg-primary: #0a0e1a; --bg-secondary: #111827; --bg-card: #1a2235; --bg-card-hover: #1f2a40;
-  --border: #2a3550; --text-primary: #e8ecf4; --text-secondary: #8b95a8; --text-muted: #5a6478;
-  --accent: #3b82f6; --accent-glow: rgba(59,130,246,.25);
-  --gradient-accent: linear-gradient(135deg, #3b82f6, #6366f1);
-  --radius: 12px; --radius-lg: 16px;
-}
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg-primary); color: var(--text-primary); line-height: 1.6; }
-a { color: var(--accent); }
-.header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 64px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
-.header-brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.2rem; letter-spacing: -.02em; text-decoration: none; color: var(--text-primary); }
-.header-badge { background: var(--accent); color: #fff; font-size: .65rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; text-transform: uppercase; letter-spacing: .08em; }
-.header-nav { display: flex; align-items: center; gap: 1.2rem; font-size: .85rem; }
-.header-nav a { color: var(--text-secondary); text-decoration: none; font-weight: 600; transition: color .2s; }
-.header-nav a:hover, .header-nav a.active { color: var(--accent); }
-.page { max-width: 860px; margin: 0 auto; padding: 2.5rem 1.2rem; }
-.hero { text-align: center; margin-bottom: 2.2rem; }
-.hero h1 { font-size: 2.1rem; font-weight: 800; letter-spacing: -.03em; }
-.hero .sub { color: var(--text-secondary); font-size: 1rem; margin-top: .5rem; }
-.hero .badge { display: inline-block; background: var(--accent); color: #fff; font-size: .62rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .7rem; }
-.article { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.8rem; margin-bottom: 1.5rem; scroll-margin-top: 80px; }
-.article:hover { border-color: rgba(59,130,246,.4); }
-.art-meta { display: flex; align-items: center; gap: 10px; margin-bottom: .7rem; flex-wrap: wrap; }
-.tag { font-size: .62rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; text-transform: uppercase; letter-spacing: .06em; }
-.tag.tec { background: rgba(59,130,246,.15); color: #60a5fa; }
-.tag.deb { background: rgba(234,179,8,.15); color: #facc15; }
-.tag.pro { background: rgba(34,197,94,.15); color: #4ade80; }
-.tag.ten { background: rgba(239,68,68,.15); color: #f87171; }
-  .tag.aut { background: rgba(249,115,22,.15); color: #fb923c; }
-.tag.pet { background: rgba(236,72,153,.15); color: #f472b6; }
-.tag.bike { background: rgba(34,211,238,.14); color: #22d3ee; }
-.tag.moto { background: rgba(139,92,246,.15); color: #a78bfa; }
-.art-date { font-size: .72rem; color: var(--text-muted); }
-.article h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.35; margin-bottom: .9rem; }
-.article p { color: var(--text-secondary); font-size: .92rem; line-height: 1.7; margin-bottom: .9rem; }
-.article p:last-child { margin-bottom: 0; }
-.article strong { color: var(--text-primary); }
-.sources { font-size: .74rem; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: .8rem; margin-top: 1rem; }
-.sources a { color: var(--accent); text-decoration: none; }
-.newsletter { background: linear-gradient(135deg, rgba(59,130,246,.12), rgba(99,102,241,.08)); border: 1px solid rgba(59,130,246,.25); border-radius: var(--radius-lg); padding: 1.6rem; text-align: center; margin-top: 2rem; }
-.newsletter h2 { font-size: 1.2rem; font-weight: 800; margin-bottom: .4rem; }
-.newsletter p { color: var(--text-secondary); font-size: .85rem; margin-bottom: 1rem; }
-.nl-form { display: flex; gap: .6rem; max-width: 420px; margin: 0 auto; }
-.nl-form input[type=email] { flex: 1; padding: .75rem 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary); font-size: .9rem; outline: none; }
-.nl-form input[type=email]:focus { border-color: var(--accent); }
-.nl-form button { padding: .75rem 1.4rem; border-radius: 10px; border: none; background: var(--gradient-accent); color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer; }
-.nl-note { font-size: .72rem; color: var(--text-muted); margin-top: .7rem; }
-.footer { text-align: center; padding: 2rem; font-size: .75rem; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 2rem; }
-.footer a { color: var(--text-secondary); text-decoration: none; }
-.ok-msg { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); color: #4ade80; border-radius: 10px; padding: .8rem 1rem; font-size: .88rem; margin-bottom: 1rem; display: none; }
-@media (max-width: 700px) {
-  .header { padding: 0 .9rem; }
-  .header-brand { font-size: .95rem; }
-  .header-nav { gap: .8rem; font-size: .78rem; }
-  .page { padding: 1.6rem .9rem; }
-  .hero h1 { font-size: 1.5rem; }
-  .article { padding: 1.2rem; }
-  .article h2 { font-size: 1.1rem; }
-  .nl-form { flex-direction: column; }
-}
+:root { --bg:#0a1128; --panel:#16233d; --border:#2c3b58; --text:#e8edf7; --muted:#a0aec0; --accent:#60a5fa; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui,-apple-system,'Segoe UI',sans-serif; }
+a { color:var(--accent); }
+.header { padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+.header-inner { max-width:1100px; margin:auto; display:flex; gap:18px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.brand { color:var(--text); text-decoration:none; font-weight:800; }
+nav { display:flex; gap:16px; flex-wrap:wrap; }
+nav a { text-decoration:none; font-size:.9rem; }
+.page { max-width:1000px; margin:auto; padding:34px 20px; }
+h1 { font-size:clamp(1.7rem,4vw,2.5rem); line-height:1.2; margin:0 0 12px; }
+h2 { line-height:1.3; }
+.sub,.meta,.note { color:var(--muted); }
+.flags { display:flex; gap:10px; overflow-x:auto; padding:14px 2px; margin:20px 0; }
+.flags button { flex:0 0 auto; min-width:64px; padding:7px; background:var(--panel); border:1px solid var(--border); border-radius:10px; cursor:pointer; }
+.flags button[aria-pressed="true"] { outline:3px solid var(--accent); }
+.flags img { width:40px; height:27px; object-fit:cover; display:block; margin:auto; }
+.feed { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; }
+.news { display:flex; flex-direction:column; padding:20px; border:1px solid var(--border); border-radius:14px; background:var(--panel); color:var(--text); text-decoration:none; min-width:0; }
+.news:hover { border-color:var(--accent); }
+.news h3 { margin:8px 0; font-size:1rem; }
+.news .source { margin-top:auto; color:var(--accent); font-size:.85rem; }
+.status { padding:18px; background:var(--panel); border:1px solid var(--border); border-radius:12px; }
+.status button,.retry { padding:9px 16px; margin-top:10px; border:0; border-radius:8px; background:var(--accent); color:#071223; font-weight:700; cursor:pointer; }
+.guide { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:24px; margin:22px 0; scroll-margin-top:140px; }
+.guide:target { outline:3px solid var(--accent); }
+.guide h3 { line-height:1.35; }
+.guide li { margin-bottom:8px; }
+.badge { display:inline-block; padding:3px 9px; background:#243b5a; border-radius:20px; font-size:.75rem; }
+.footer { padding:28px 20px; border-top:1px solid var(--border); text-align:center; color:var(--muted); }
+.footer nav { justify-content:center; margin-top:12px; }
+@media (max-width:600px) { .header-inner { gap:8px; } .header { padding:10px 12px; } .brand { font-size:.9rem; } .page { padding:22px 14px; } nav { gap:12px; } .guide { padding:18px; } }
 </style>
 </head>
 <body>
-
-<header class="header">
-  <a class="header-brand" href="index.html">&#128737; PORTAL SEGURANÇA GLOBAL <span class="header-badge">Intel</span></a>
-  <nav class="header-nav">
-    <a href="index.html">Consulta</a>
-    <a href="noticias.html" class="active">Notícias</a>
-    <a href="caminhada-segura.html">Caminhada Segura</a>
-    <a href="quem-somos.html">Quem Somos</a>
-  </nav>
-</header>
-
+<header class="header"><div class="header-inner"><a class="brand" href="index.html">PORTAL SEGURANÇA GLOBAL</a><nav aria-label="Menu"><a href="index.html">Consulta</a><a href="noticias.html" aria-current="page">Notícias</a><a href="zona-rural.html">Zona Rural</a><a href="caminhada-segura.html">Caminhada Segura</a></nav></div></header>
 <main class="page">
-
-  <div class="hero">
-    <span class="badge">Atualiza&ccedil;&atilde;o autom&aacute;tica</span>
-    <h1>Central de Notícias de Segurança</h1>
-    <p class="sub">Câmeras, proteção pessoal, pets, bicicletas, motos e carros — as tendências que estão mudando a segurança no Brasil e no mundo</p>
+  <h1>Notícias de segurança</h1>
+  <p class="sub">Manchetes obtidas de feeds públicos, com fonte e data originais. Guias editoriais aparecem separados e não são apresentados como notícias.</p>
+  <div class="flags" role="group" aria-label="Edição das notícias">
+    <button type="button" data-edition="br" aria-pressed="true" aria-label="Brasil"><img src="https://flagcdn.com/w80/br.png" alt="" width="40" height="27"></button>
+    <button type="button" data-edition="us" aria-pressed="false" aria-label="Estados Unidos"><img src="https://flagcdn.com/w80/us.png" alt="" width="40" height="27"></button>
+    <button type="button" data-edition="mx" aria-pressed="false" aria-label="México"><img src="https://flagcdn.com/w80/mx.png" alt="" width="40" height="27"></button>
+    <button type="button" data-edition="pt" aria-pressed="false" aria-label="Portugal"><img src="https://flagcdn.com/w80/pt.png" alt="" width="40" height="27"></button>
+    <button type="button" data-edition="gb" aria-pressed="false" aria-label="Reino Unido"><img src="https://flagcdn.com/w80/gb.png" alt="" width="40" height="27"></button>
   </div>
+  <div id="news-status" class="status" role="status" aria-live="polite">Carregando as últimas notícias...</div>
+  <div id="news-grid" class="feed" style="margin-top:16px"></div>
+  <p class="note">Fonte do agregador: Google Notícias. Se a busca temática falhar, o portal poderá mostrar notícias gerais claramente identificadas. As datas são as informadas pela fonte; links abrem a página original.</p>
 
-  <div class="ok-msg" id="ok-msg">&#9989; Inscrição confirmada! Você receberá as próximas novidades por e-mail.</div>
-
-  <article class="article" id="cameras-ia-2026">
-    <div class="art-meta">
-      <span class="tag tec">Tecnologia</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Câmeras com IA: a nova geração que distingue pessoas de veículos</h2>
-    <p><strong>O que mudou:</strong> as câmeras de segurança lançadas em 2026 contam com inteligência artificial embarcada capaz de classificar o que enxergam — humano ou veículo. Com a Detecção de Movimento Inteligente, o alerta no seu celular passa a significar algo real, e não um gato atravessando o quintal ou a folha de uma árvore balançando ao vento.</p>
-    <p><strong>Recursos que valem o investimento:</strong> cerca virtual e linha virtual (delimitam áreas proibidas), ajuste automático de imagem para dia e noite, detecção de permanência (alguém parado tempo demais em uma área) e buscas inteligentes que encontram um evento específico em horas de gravação em segundos.</p>
-    <p><strong>Cenário brasileiro:</strong> o setor de segurança eletrônica com IA cresce 37% ao ano no país. Fabricantes nacionais já oferecem linhas completas com IA embarcada a preços acessíveis para residências e pequenos comércios.</p>
-    <p><strong>Dica prática:</strong> antes de comprar, verifique se a câmera tem classificação de alvo (humano/veículo) nativa — não apenas "detecção de movimento", que é tecnologia antiga e gera falsos alarmes.</p>
-    <div class="sources">Fontes: linhas 2026 de fabricantes nacionais (Intelbras VIP com IA) &bull; dados do setor de segurança eletrônica.</div>
-  </article>
-
-  <article class="article" id="preditivo-privacidade">
-    <div class="art-meta">
-      <span class="tag deb">Debate</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Policiamento preditivo: câmeras que ajudam a prever crimes — e o debate sobre privacidade</h2>
-    <p><strong>Como funciona:</strong> em vez de apenas gravar, o sistema aprende o padrão normal do ambiente (fluxo de pessoas, horários, veículos) e emite alertas quando algo foge da rotina — um carro parado tempo demais, uma aglomeração inesperada, movimento em horário incomum.</p>
-    <p><strong>No Brasil:</strong> estados como Goiás expandem redes com reconhecimento facial e leitura de placas — o programa "IA Contra o Crime" chega a 202 municípios com mais de 4,4 mil câmeras. São Paulo lança app de leitura de placas em celular e helicóptero com câmeras de monitoramento.</p>
-    <p><strong>O outro lado:</strong> especialistas alertam que a tecnologia pode restringir o direito de ir e vir e concentrar vigilância em áreas pobres. Uma portaria de 2025 já exige revisão humana em decisões da polícia, e o Congresso discute regras para ferramentas de IA de alto risco.</p>
-    <p><strong>A posição do Portal:</strong> tecnologia só é legítima com transparência, controle humano e respeito à LGPD. Cobramos dos fornecedores e gestores públicos clareza sobre o que é coletado, como é usado e quem fiscaliza.</p>
-    <div class="sources">Fontes: <a href="https://g1.globo.com/tecnologia/noticia/2026/08/09/cameras-com-ia-prometem-prever-crimes-antes-que-acontecam-mas-acendem-alerta-sobre-privacidade.ghtml" target="_blank" rel="noopener">G1 — Tecnologia</a> &bull; <a href="https://www.jornalopcao.com.br/seguranca-publica/ia-contra-o-crime-chega-a-202-municipios-e-tera-mais-de-44-mil-novas-cameras-em-goias-867870/" target="_blank" rel="noopener">Jornal Opção</a></div>
-  </article>
-
-  <article class="article" id="apps-protecao-pessoal">
-    <div class="art-meta">
-      <span class="tag pro">Proteção</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Apps de proteção pessoal: sua segurança no bolso</h2>
-    <p><strong>SP Mulher Segura:</strong> o governo de São Paulo oferece app gratuito para vítimas de violência doméstica — permite registrar ocorrência e acionar a Polícia Militar direto do celular, com mais agilidade e discrição.</p>
-    <p><strong>Ferramentas para qualquer pessoa:</strong> apps de compartilhamento de localização em tempo real com familiares, botões de emergência que avisam contatos de confiança com um toque e alertas de áreas de risco no trajeto.</p>
-    <p><strong>Dica prática:</strong> configure o compartilhamento de localização com uma pessoa de confiança antes de sair à noite ou viajar; combine um "código de emergência" com a família — uma palavra que, enviada por mensagem, significa "me ligue agora com uma desculpa" ou "preciso de ajuda".</p>
-    <p><strong>No trabalho:</strong> empresas de entregas e transporte por aplicativo também adotam botões de pânico integrados, com geolocalização automática — conheça os recursos do seu app antes de precisar deles.</p>
-    <div class="sources">Fontes: <a href="https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113287" target="_blank" rel="noopener">TJSP</a> &bull; <a href="https://www.correiobraziliense.com.br/aqui/2026/06/09/3-aplicativos-de-seguranca-que-ajudam-a-aumentar-sua-protecao/" target="_blank" rel="noopener">Correio Braziliense</a></div>
-  </article>
-
-  <article class="article" id="protecao-colaborativa">
-    <div class="art-meta">
-      <span class="tag ten">Tendência</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Proteção urbana colaborativa: vizinhos conectados deixam de ser ilhas</h2>
-    <p><strong>O conceito:</strong> a maior tendência de 2026 não é um gadget: é a colaboração. Cada edifício deixa de ser uma "ilha" isolada e vira um nó de uma rede de proteção urbana. Câmeras de condomínios, comércios e ruas passam a operar de forma integrada, ampliando drasticamente a capacidade de resposta a incidentes.</p>
-    <p><strong>Números:</strong> o setor de segurança eletrônica com IA cresce 37% ao ano no Brasil, puxado por esse modelo colaborativo — que também fortalece laços entre vizinhos e cria senso de comunidade.</p>
-    <p><strong>Câmeras passivas viram ativas:</strong> startups brasileiras desenvolvem IA que aprende o padrão do bairro e transforma milhares de horas de vídeo em alertas úteis — um operador consegue acompanhar mil telas sem se perder em notificações irrelevantes.</p>
-    <p><strong>Como participar:</strong> conheça seus vizinhos, participe da associação de moradores e incentive o condomínio a integrar câmeras com a rede local — sempre respeitando a privacidade e a LGPD.</p>
-    <div class="sources">Fontes: <a href="https://www.gabriel.com.br/blog/ia-seguranca-eletronica-brasil-2026" target="_blank" rel="noopener">Gabriel Segurança Eletrônica</a> &bull; <a href="https://agencia.fapesp.br/inteligencia-artificial-converte-cameras-de-seguranca-em-sistemas-de-monitoramento-ativo/58213" target="_blank" rel="noopener">Agência FAPESP</a></div>
-  </article>
-
-
-  <article class="article" id="carros-conectados-ia-2026">
-    <div class="art-meta">
-      <span class="tag aut">Automotivo</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Carros conectados com IA: seu veículo virou um assistente de segurança</h2>
-    <p><strong>O momento:</strong> o carro conectado deixou de ser futurismo. A Volkswagen chegou a <strong>100 mil carros conectados</strong> nas ruas do Brasil e lançou o <strong>OTTO</strong>, a primeira inteligência artificial generativa desenvolvida por uma montadora no país — um assistente que entende o contexto do veículo em tempo real e responde perguntas sobre autonomia, consumo e diagnóstico.</p>
-    <p><strong>Vigilância ativa:</strong> a Chevrolet ampliou o OnStar com um serviço inédito de <strong>monitoramento ativo</strong>: notificações inteligentes inspiradas em apps bancários alertam o dono sobre comandos executados, falhas identificadas ou qualquer evento relevante no veículo — com personalização dos tipos de aviso e até atendimento por WhatsApp.</p>
-    <p><strong>Conforto com segurança:</strong> a nova linha Audi Q5 (2026) traz o <strong>Audi connect</strong> de série, com mais de 30 funcionalidades de navegação inteligente e assistência semiautônoma à condução, elevando a proteção a bordo.</p>
-    <p><strong>Por que isso importa para você:</strong> carros conectados avisam sobre tentativa de invasão, reboque sem autorização e até comportamento anômalo do veículo — direto no seu celular. Na hora de trocar de carro, a conectividade virou item de segurança tão importante quanto o airbag.</p>
-    <div class="sources">Fontes: <a href="https://www.vwnews.com.br/news/2926" target="_blank" rel="noopener">Volkswagen do Brasil</a> &bull; <a href="https://news.chevrolet.com.br/newsroom.detail.html/Pages/news/br/pt/2025/may/0522-onstar.html" target="_blank" rel="noopener">Chevrolet OnStar</a> &bull; <a href="https://valor.globo.com/conteudo-de-marca/audi/noticia/2026/08/07/audi-do-brasil-lanca-versao-2026-do-q5-com-novas-tecnologias-conectadas.ghtml" target="_blank" rel="noopener">Valor Econômico</a></div>
-  </article>
-
-  <article class="article" id="ciberseguranca-carros">
-    <div class="art-meta">
-      <span class="tag aut">Automotivo</span>
-      <span class="tag deb">Debate</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Carro conectado também é alvo de hackers: a era da cibersegurança automotiva</h2>
-    <p><strong>O outro lado da conexão:</strong> quanto mais o carro conversa com a internet — atualizações remotas, aplicativos, comandos por voz — maior a superfície de ataque. Especialistas do setor alertam que a evolução dos veículos conectados depende diretamente do reforço na <strong>cibersegurança</strong> dos sistemas que controlam funções essenciais do transporte.</p>
-    <p><strong>O que está em jogo:</strong> atualizações remotas (OTA) mal protegidas podem, em tese, permitir invasões; dados de localização e rotas são alvo de interesse criminoso; e o mesmo app que tranca as portas de longe pode ser explorado se o celular do dono for comprometido.</p>
-    <p><strong>Como se proteger:</strong> mantenha o software do carro sempre atualizado (as montadoras corrigem falhas por atualização remota); use senhas fortes e únicas no app do veículo; ative a autenticação em dois fatores quando disponível; e desconfie de Bluetooth/Wi-Fi abertos ao emparelhar dispositivos.</p>
-    <p><strong>Tendência:</strong> a segurança digital do veículo está virando critério de compra — e item de avaliação das seguradoras.</p>
-    <div class="sources">Fontes: <a href="https://fenati.org.br/tecnologia-carros-inteligentes-ciberseguranca/" target="_blank" rel="noopener">FENATI</a> &bull; mercado de carros conectados 2026.</div>
-  </article>
-
-  <article class="article" id="rastreadores-2026">
-    <div class="art-meta">
-      <span class="tag aut">Automotivo</span>
-      <span class="tag pro">Prote&ccedil;&atilde;o</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Rastreadores com bloqueio remoto: a diferença entre perder e recuperar o carro</h2>
-    <p><strong>O cenário:</strong> no Brasil, um veículo é roubado ou furtado a cada poucos minutos — e as pick-ups lideram o crescimento dos roubos, justamente por serem alvo de quadrilhas especializadas em carga e desmanche.</p>
-    <p><strong>O que a tecnologia oferece:</strong> os rastreadores veiculares atuais vão muito além do "GPS escondido": localização em tempo real no celular, alertas de movimento, histórico de rotas e, principalmente, o <strong>bloqueio remoto do motor</strong>, que imobiliza o veículo em segurança assim que a central confirma o roubo. Modelos com esses recursos partem de cerca de <strong>R$ 185</strong>, segundo levantamento da Autoesporte.</p>
-    <p><strong>Guerra eletrônica:</strong> as quadrutas usam <strong>jammers</strong> — aparelhos que bloqueiam o sinal de celular e GPS. A resposta do mercado são sistemas <strong>antijammer</strong>, que detectam a interferência e acionam protocolos alternativos de comunicação para manter o rastreamento ativo mesmo sob ataque.</p>
-    <p><strong>Rastreador ou alarme?</strong> São funções diferentes: o alarme espanta o ladrão amador; o rastreador recupera o carro do profissional. O uso combinado de alarme + bloqueador + rastreamento é o que mais aumenta as chances de recuperação.</p>
-    <p><strong>Dica prática:</strong> prefira empresas com central de monitoramento 24h e equipes próprias de recuperação — e verifique se o plano cobre o valor do veículo em caso de não recuperação.</p>
-    <div class="sources">Fontes: <a href="https://autoesporte.globo.com/servicos/seguros/noticia/2026/09/4-rastreadores-carro-partir-de-r-185.ghtml" target="_blank" rel="noopener">Autoesporte</a> &bull; <a href="https://carros.ig.com.br/2026-07-28/rastreador-ou-alarme-protege-carro.html" target="_blank" rel="noopener">IG Carros</a> &bull; <a href="https://revistaapolice.com.br/2026/01/pick-ups-impulsionam-alta-de-roubos-e-furtos-de-veiculos/" target="_blank" rel="noopener">Revista Apólice</a> &bull; <a href="https://www.grupotracker.com.br/solucoes/recuperacao-de-veiculos-roubados" target="_blank" rel="noopener">Grupo Tracker</a></div>
-  </article>
-
-  <article class="article" id="furto-eletronico-veiculos">
-    <div class="art-meta">
-      <span class="tag aut">Automotivo</span>
-      <span class="tag ten">Tend&ecirc;ncia</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Relay attack e furto eletrônico: como as quadrutas roubam carros sem quebrar vidro</h2>
-    <p><strong>A nova modalidade:</strong> as quadrilhas abandonaram o pé de cabra. O <strong>relay attack</strong> (ataque de retransmissão) amplifica o sinal da chave de proximidade do carro — mesmo que ela esteja dentro da sua casa — e abre o veículo como se o dono estivesse ao lado. O carro sai da garagem sem um arranhão e sem disparar alarme.</p>
-    <p><strong>Soluções que surgem:</strong> o mercado brasileiro desenvolve sistemas que chegam a impedir <strong>até 99,7% das tentativas de furto eletrônico</strong>, com bloqueadores inteligentes que identificam comandos que não vieram do dono, chaves com detecção de movimento (dormem quando paradas) e cofres de chave que bloqueiam o sinal.</p>
-    <p><strong>Proteção que custa pouco:</strong> guardar a chave em lata metálica fechada ou bolsa com bloqueio de sinal (faraday) já dificulta muito o relay attack — solução simples e barata.</p>
-    <p><strong>Sinal de alerta:</strong> se o seu carro destrava sozinho ou o alarme dispara sem motivo aparente, pode ser tentativa de ataque eletrônico em curso — verifique o veículo e acione a polícia se houver movimento suspeito na rua.</p>
-    <div class="sources">Fontes: <a href="https://cqcs.com.br/noticia/solucao-inovadora-safecar-impede-ate-997-das-tentativas-de-furto-de-veiculos/" target="_blank" rel="noopener">CQCS</a> &bull; Anu&aacute;rio Brasileiro de Seguran&ccedil;a P&uacute;blica (2025).</div>
-  </article>
-
-
-<article class="article" id="wearables-sos-2026">
-    <div class="art-meta">
-      <span class="tag pro">Proteção</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Relógios que pedem socorro sozinhos: a segurança que você veste</h2>
-    <p><strong>O que mudou:</strong> smartwatches deixaram de ser apenas monitor de treinos e viraram dispositivos de emergência. Apple Watch, Samsung Galaxy Watch e relógios Huawei detectam quedas graves sozinhos: se você não responder "estou bem" em cerca de um minuto, o relógio liga automaticamente para os contatos de emergência e envia sua localização exata.</p>
-    <p><strong>SOS no botão:</strong> em todos esses relógios, pressionar o botão lateral cinco vezes seguidas dispara o pedido de socorro — útil em situações em que pegar o celular não é possível. Com chip eSIM ativado, o relógio faz a ligação mesmo sem o celular por perto.</p>
-    <p><strong>Para quem mais importa:</strong> o recurso é especialmente valioso para idosos que moram sozinhos (queda = maior risco doméstico depois dos 65 anos) e para quem corre ou caminha em horários de pouca movimento.</p>
-    <p><strong>Dica prática:</strong> hoje mesmo, abra os ajustes do seu relógio, ative a detecção de queda e cadastre seus contatos de emergência e as informações médicas (tipo sanguíneo, alergias, remédios). Em uma emergência real, esses dados aparecem na tela de bloqueio para quem for te socorrer.</p>
-    <div class="sources">Fontes: <a href="https://support.apple.com/pt-br/108374" target="_blank" rel="noopener">Suporte da Apple (BR)</a> &bull; <a href="https://consumer.huawei.com/br/support/content/pt-br16066705" target="_blank" rel="noopener">Suporte Huawei Brasil</a> &bull; Samsung Support</div>
-  </article>
-
-  <article class="article" id="pets-gps-2026">
-    <div class="art-meta">
-      <span class="tag pet">Pets</span>
-      <span class="art-date">Setembro de 2026 &bull; 4 min de leitura</span>
-    </div>
-    <h2>Pets protegidos: coleiras GPS com cerca virtual e alerta de fuga</h2>
-    <p><strong>O pesadelo dos tutores:</strong> um portão aberto, um susto no passeio — e o melhor amigo desaparece. As coleiras GPS de 2026 mudaram esse cenário: localização ao vivo no celular, <strong>cerca virtual</strong> (você desenha a área segura no mapa e recebe alerta imediato se o pet sair dela) e histórico completo das rotas do dia.</p>
-    <p><strong>O mercado brasileiro:</strong> opções nacionais como The Pet GPS e Madrupet oferecem rastreamento em tempo real para cães e gatos — algumas sem mensalidade. A austríaca Tractive lançou o CAT 6 Mini, coleira ultra leve feita para gatos, que combina GPS com monitor de bem-estar (sono e atividade) orientado por inteligência artificial.</p>
-    <p><strong>Recursos que fazem diferença:</strong> resistência à água (essencial para cães), bateria de longa duração, alerta de fuga em tempo real e, em modelos topo de linha, até áudio bidirecional para "falar" com o pet à distância.</p>
-    <p><strong>Dica prática:</strong> antes de comprar, verifique a cobertura 4G da sua região (o rastreador precisa de sinal de celular) e prefira modelos leves para pets pequenos. E mantenha a plaquinha com telefone + microchip em dia: são a camada de segurança que nunca fica sem bateria.</p>
-    <div class="sources">Fontes: <a href="https://tractive.com/pt" target="_blank" rel="noopener">Tractive</a> &bull; <a href="https://thepetgps.com.br/" target="_blank" rel="noopener">The Pet GPS</a> &bull; <a href="https://www.madrupet.com.br/" target="_blank" rel="noopener">Madrupet</a></div>
-  </article>
-
-  <article class="article" id="bikes-smart-2026">
-    <div class="art-meta">
-      <span class="tag bike">Bikes</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Bicicleta protegida: trava dupla, rastreador escondido e mapa de risco de furto</h2>
-    <p><strong>A regra dos 10%:</strong> a indústria internacional é unânime — gaste pelo menos 10% do valor da bike com segurança. Uma bicicleta de R$ 5 mil pede cerca de R$ 500 em travas. E não uma, mas <strong>duas travas de tipos diferentes</strong> (um cadeado em D de aço temperado + uma corrente): o ladrão precisa carregar duas ferramentas diferentes para levá-la.</p>
-    <p><strong>O rastreador escondido:</strong> a rede de localização Find My, da Apple, abriu-se a produtos de terceiros — e a indústria criou suportes de AirTag disfarçados: sinos de bicicleta com compartimento secreto (AirBell) e cintas de aro como o Hiplok TRACK, que escondem o rastreador de olhares curiosos. Se a bike sumir, você acompanha a posição pelo celular.</p>
-    <p><strong>Onde (não) deixar:</strong> a fabricante Litelok mantém um mapa interativo de furtos com taxas por região e horário — antes de estacionar em local desconhecido, vale consultar. Estações de trem e pontos sem movimento lideram as estatísticas.</p>
-    <p><strong>Dica prática:</strong> registre o número de série da sua bike e tire fotos dela hoje; é o que a polícia precisa para identificar e devolver uma bicicleta recuperada. Rastreador ajuda a achar — mas quem impede o furto é a trava boa.</p>
-    <div class="sources">Fontes: <a href="https://www.bikeradar.com/news/litelok-theft-intelligence" target="_blank" rel="noopener">BikeRadar</a> &bull; <a href="https://bicyclenetwork.com.au/newsroom/2026/04/08/bike-security-tiles-tags-and-the-fight-against-theft" target="_blank" rel="noopener">Bicycle Network</a> &bull; <a href="https://hiplok.com/en-us/blogs/news/introducing-track-a-simple-way-to-keep-airtag-on-your-bike" target="_blank" rel="noopener">Hiplok</a></div>
-  </article>
-
-  <article class="article" id="motos-antifurto-2026">
-    <div class="art-meta">
-      <span class="tag moto">Motos</span>
-      <span class="art-date">Setembro de 2026 &bull; 5 min de leitura</span>
-    </div>
-    <h2>Roubo de moto cresce 20% e a tecnologia responde com bloqueio e proteção do tanque</h2>
-    <p><strong>O alerta:</strong> segundo levantamento do Grupo Tracker, o roubo e furto de motocicletas cresceu <strong>20,6% no segundo trimestre de 2026</strong> em relação ao primeiro. Com o mercado de motos em expansão no país, a moto virou um dos alvos preferenciais — e o cenário pediu resposta tecnológica.</p>
-    <p><strong>Rastreador + bloqueador:</strong> o combo clássico ficou mais barato e mais inteligente: dispositivos 4G com acompanhamento pelo celular saem a partir de cerca de R$ 35 por mês. Ao detectar movimento suspeito, você recebe alerta e pode bloquear o motor à distância.</p>
-    <p><strong>A novidade — proteger quem protege:</strong> a solução Blincode, da Safecar, ataca um ponto fraco até então ignorado: a violação do tanque, porta de entrada para desativar rastreadores e bloqueadores. A peça funciona como barreira física que impede o criminoso de acessar os sistemas de segurança instalados na motocicleta.</p>
-    <p><strong>Camadas que funcionam juntas:</strong> alarme que afasta o ladrão antes da ação, trava de disco, rastreador com bloqueio e estacionamento em local movimentado e iluminado. Nenhuma camada sozinha basta — o que protege de verdade é a soma delas.</p>
-    <div class="sources">Fontes: <a href="https://www.gabriel.com.br/blog/roubo-furto-moto-2026-tecnologia-leitura-placas-gabriel" target="_blank" rel="noopener">Gabriel / Grupo Tracker</a> &bull; <a href="https://safecar.net.br/antifurto-e-roubo-de-motos" target="_blank" rel="noopener">Safecar</a> &bull; <a href="https://positron.com.br/blog/mercado-de-motos-cresce-no-brasil-como-a-tecnologia-pode-ajudar-a-proteger-sua-motocicleta-contra-furtos" target="_blank" rel="noopener">Positron</a></div>
-  </article>
-
-<style>
-/* ===== FEED AUTOMÁTICO ===== */
-.auto-feed { margin-top: 2.5rem; }
-.feed-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.1rem; flex-wrap: wrap; }
-.feed-header h2 { font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; }
-.feed-live { display: inline-flex; align-items: center; gap: 6px; background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.3); font-size: .62rem; font-weight: 700; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: .08em; }
-.feed-live .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; animation: feedpulse 2s infinite; }
-@keyframes feedpulse { 0%,100%{opacity:1;} 50%{opacity:.35;} }
-#feed-grid-noticias { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .9rem; }
-.feed-item { display: flex; flex-direction: column; gap: .35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.05rem 1.15rem; text-decoration: none; transition: border-color .25s, transform .25s; }
-.feed-item:hover { border-color: var(--accent); transform: translateY(-3px); }
-.fi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fi-date { font-size: .7rem; color: var(--text-muted); }
-.feed-item h3 { font-size: .92rem; font-weight: 700; line-height: 1.4; color: var(--text-primary); }
-.fi-src { font-size: .68rem; color: var(--text-muted); font-style: italic; }
-.fi-arrow { font-size: .76rem; color: var(--accent); font-weight: 600; margin-top: auto; }
-.feed-note { margin-top: .9rem; font-size: .72rem; color: var(--text-muted); text-align: center; line-height: 1.6; }
-.feed-pais { display: inline-flex; align-items: center; gap: 6px; background: rgba(59,130,246,.12); color: #93c5fd; border: 1px solid rgba(59,130,246,.3); font-size: .68rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; }
-.flags-column .flag-item.selecionada { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.feed-loading { grid-column: 1/-1; text-align: center; color: var(--text-muted); font-size: .85rem; padding: 1.4rem; }
-</style>
-<section class="auto-feed" id="auto-feed">
-  <div class="feed-header">
-    <span style="font-size:1.4rem;">&#128246;</span>
-    <h2 id="feed-titulo">&Uacute;ltimas do Brasil e do Mundo</h2>
-    <span class="feed-live"><span class="dot"></span> Atualiza&ccedil;&atilde;o autom&aacute;tica</span>
-    <span class="feed-pais" id="feed-pais">&#127463;&#127479; Brasil</span>
-  </div>
-  <div id="feed-grid-noticias"><p class="feed-loading">Carregando as &uacute;ltimas not&iacute;cias...</p></div>
-  <p class="feed-note">Manchetes reais do Google Not&iacute;cias, na edi&ccedil;&atilde;o do pa&iacute;s selecionado nas bandeiras &mdash; seguran&ccedil;a p&uacute;blica, c&acirc;meras, prote&ccedil;&atilde;o pessoal e seguran&ccedil;a automotiva. O conte&uacute;do abre no site da fonte.</p>
-</section>
-
-  <!-- NEWSLETTER -->
-  <div class="newsletter" id="newsletter">
-    <h2>&#128233; Receba as próximas notícias por e-mail</h2>
-    <p>Artigos, análises e dicas práticas de proteção. Sem spam, só o que importa.</p>
-    <form class="nl-form" action="https://formsubmit.co/contato@portalsegurancaglobal.com.br" method="POST">
-      <input type="email" name="email" required placeholder="Seu melhor e-mail" aria-label="Seu e-mail">
-      <input type="hidden" name="_subject" value="Novo inscrito na newsletter - Portal Segurança Global">
-      <input type="hidden" name="_captcha" value="false">
-      <input type="hidden" name="_next" value="https://portalsegurancaglobal.com.br/noticias.html?inscrito=1">
-      <button type="submit">Inscrever-se</button>
-    </form>
-    <p class="nl-note">Seus dados ficam seguros e você pode sair da lista quando quiser.</p>
-  </div>
-
+  <section aria-labelledby="guides-title" style="margin-top:52px">
+    <h2 id="guides-title">Guias práticos</h2>
+    <p class="sub">Conteúdo editorial informativo, separado do feed de notícias.</p>
+    <article class="guide" id="cameras-ia-2026">
+      <span class="badge">Guia editorial · atualizado em 16 de dezembro de 2026</span>
+      <h3>Câmeras residenciais: privacidade e uso responsável</h3>
+      <ul><li>Leia o manual do equipamento e confira o que os recursos de detecção realmente fazem antes de comprar.</li><li>Prefira senhas exclusivas, atualizações do fabricante e acesso protegido às gravações.</li><li>Posicione câmeras de forma proporcional à finalidade de proteção e respeite a privacidade de visitantes, trabalhadores e vizinhos.</li><li>Consulte a legislação aplicável e orientação profissional quando houver tratamento de imagens de outras pessoas.</li></ul>
+      <p class="meta">Fontes de referência: <a href="https://www.gov.br/anpd/pt-br" target="_blank" rel="noopener noreferrer">Autoridade Nacional de Proteção de Dados</a> e <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" target="_blank" rel="noopener noreferrer">Lei Geral de Proteção de Dados</a>. Este guia não contém estatísticas de mercado nem recomenda uma marca.</p>
+    </article>
+    <article class="guide" id="protecao-residencial">
+      <span class="badge">Guia editorial · atualizado em 16 de dezembro de 2026</span>
+      <h3>Medidas simples de proteção residencial</h3>
+      <ul><li>Confira fechaduras, iluminação e acessos e combine procedimentos de emergência com quem mora no local.</li><li>Não publique em tempo real informações que revelem ausência prolongada da residência.</li><li>Em uma emergência, procure um lugar seguro e acione o serviço público competente. O portal não substitui atendimento policial.</li></ul>
+      <p class="meta">Referência institucional: <a href="https://www.gov.br/mj/pt-br/assuntos/seguranca-publica" target="_blank" rel="noopener noreferrer">Ministério da Justiça e Segurança Pública</a>. Sem estimativas de redução de crimes ou índices não verificados.</p>
+    </article>
+  </section>
 </main>
+<footer class="footer">Portal Segurança Global © 2026<nav aria-label="Documentos legais"><a href="privacidade.html">Privacidade / LGPD</a><a href="termos.html">Termos de Uso</a><a href="quem-somos.html">Quem Somos</a></nav></footer>
 
-<footer class="footer">
-  Portal Segurança Global &copy; 2026 &mdash; portalsegurancaglobal.com.br<br>
-  <a href="index.html">Consulta</a> &bull; <a href="noticias.html">Notícias</a> &bull; <a href="quem-somos.html">Quem Somos</a><br>
-  Conteúdo informativo baseado em fontes públicas. Não fabricamos equipamentos nem operamos serviços de monitoramento.
-</footer>
-
-<script>
-// Mostra mensagem de sucesso se voltar do FormSubmit com ?inscrito=1
-if (new URLSearchParams(location.search).get('inscrito') === '1') {
-  document.getElementById('ok-msg').style.display = 'block';
-  setTimeout(function(){ document.getElementById('newsletter').scrollIntoView({behavior:'smooth'}); }, 300);
-}
-</script>
-
-<script>
-(function(){
-  var EDICOES={
-  br:{h:'pt-BR',g:'BR',c:'BR:pt-419',n:'Brasil',q:'pt'},
-  us:{h:'en-US',g:'US',c:'US:en',n:'Estados Unidos',q:'en'},
-  ca:{h:'en-CA',g:'CA',c:'CA:en',n:'Canadá',q:'en'},
-  mx:{h:'es-419',g:'MX',c:'MX:es',n:'México',q:'es'},
-  ar:{h:'es-419',g:'AR',c:'AR:es',n:'Argentina',q:'es'},
-  co:{h:'es-419',g:'CO',c:'CO:es',n:'Colômbia',q:'es'},
-  cl:{h:'es-419',g:'CL',c:'CL:es',n:'Chile',q:'es'},
-  pe:{h:'es-419',g:'PE',c:'PE:es',n:'Peru',q:'es'},
-  uy:{h:'es-419',g:'UY',c:'UY:es',n:'Uruguai',q:'es'},
-  py:{h:'es-419',g:'PY',c:'PY:es',n:'Paraguai',q:'es'},
-  ve:{h:'es-419',g:'VE',c:'VE:es',n:'Venezuela',q:'es'},
-  bo:{h:'es-419',g:'BO',c:'BO:es',n:'Bolívia',q:'es'},
-  ec:{h:'es-419',g:'EC',c:'EC:es',n:'Equador',q:'es'},
-  cu:{h:'es-419',g:'CU',c:'CU:es',n:'Cuba',q:'es'},
-  pa:{h:'es-419',g:'PA',c:'PA:es',n:'Panamá',q:'es'},
-  cr:{h:'es-419',g:'CR',c:'CR:es',n:'Costa Rica',q:'es'},
-  pt:{h:'pt-PT',g:'PT',c:'PT:pt-150',n:'Portugal',q:'pt'},
-  gb:{h:'en-GB',g:'GB',c:'GB:en',n:'Reino Unido',q:'en'},
-  ie:{h:'en',g:'IE',c:'IE:en',n:'Irlanda',q:'en'},
-  es:{h:'es',g:'ES',c:'ES:es',n:'Espanha',q:'es'},
-  fr:{h:'fr',g:'FR',c:'FR:fr',n:'França',q:'fr'},
-  be:{h:'fr',g:'BE',c:'BE:fr',n:'Bélgica',q:'fr'},
-  de:{h:'de',g:'DE',c:'DE:de',n:'Alemanha',q:'de'},
-  at:{h:'de',g:'AT',c:'AT:de',n:'Áustria',q:'de'},
-  ch:{h:'de',g:'CH',c:'CH:de',n:'Suíça',q:'de'},
-  it:{h:'it',g:'IT',c:'IT:it',n:'Itália',q:'it'},
-  nl:{h:'nl',g:'NL',c:'NL:nl',n:'Holanda',q:'en'},
-  se:{h:'sv',g:'SE',c:'SE:sv',n:'Suécia',q:'en'},
-  dk:{h:'da',g:'DK',c:'DK:da',n:'Dinamarca',q:'en'},
-  fi:{h:'fi',g:'FI',c:'FI:fi',n:'Finlândia',q:'en'},
-  no:{h:'no',g:'NO',c:'NO:no',n:'Noruega',q:'en'},
-  pl:{h:'pl',g:'PL',c:'PL:pl',n:'Polônia',q:'en'},
-  ua:{h:'uk',g:'UA',c:'UA:uk',n:'Ucrânia',q:'en'},
-  gr:{h:'el',g:'GR',c:'GR:el',n:'Grécia',q:'en'},
-  cz:{h:'cs',g:'CZ',c:'CZ:cs',n:'Rep. Tcheca',q:'en'},
-  ro:{h:'ro',g:'RO',c:'RO:ro',n:'Romênia',q:'en'},
-  hu:{h:'hu',g:'HU',c:'HU:hu',n:'Hungria',q:'en'},
-  hr:{h:'hr',g:'HR',c:'HR:hr',n:'Croácia',q:'en'},
-  jp:{h:'ja',g:'JP',c:'JP:ja',n:'Japão',q:'ja'},
-  cn:{h:'zh-Hans',g:'CN',c:'CN:zh-Hans',n:'China',q:'zh'},
-  kr:{h:'ko',g:'KR',c:'KR:ko',n:'Coreia do Sul',q:'ko'},
-  kp:{h:'ko',g:'KR',c:'KR:ko',n:'Coreia do Norte',q:'ko'},
-  in:{h:'en-IN',g:'IN',c:'IN:en',n:'Índia',q:'en'},
-  au:{h:'en-AU',g:'AU',c:'AU:en',n:'Austrália',q:'en'},
-  nz:{h:'en',g:'NZ',c:'NZ:en',n:'Nova Zelândia',q:'en'},
-  id:{h:'id',g:'ID',c:'ID:id',n:'Indonésia',q:'en'},
-  th:{h:'th',g:'TH',c:'TH:th',n:'Tailândia',q:'en'},
-  vn:{h:'vi',g:'VN',c:'VN:vi',n:'Vietnã',q:'en'},
-  ph:{h:'en',g:'PH',c:'PH:en',n:'Filipinas',q:'en'},
-  my:{h:'en',g:'MY',c:'MY:en',n:'Malásia',q:'en'},
-  sg:{h:'en',g:'SG',c:'SG:en',n:'Singapura',q:'en'},
-  pk:{h:'en',g:'PK',c:'PK:en',n:'Paquistão',q:'en'},
-  tr:{h:'tr',g:'TR',c:'TR:tr',n:'Turquia',q:'en'},
-  ir:{h:'fa',g:'IR',c:'IR:fa',n:'Irã',q:'en'},
-  iq:{h:'ar',g:'IQ',c:'IQ:ar',n:'Iraque',q:'ar'},
-  jo:{h:'ar',g:'JO',c:'JO:ar',n:'Jordânia',q:'ar'},
-  bd:{h:'bn',g:'BD',c:'BD:bn',n:'Bangladesh',q:'en'},
-  il:{h:'en',g:'IL',c:'IL:en',n:'Israel',q:'en'},
-  sa:{h:'ar',g:'SA',c:'SA:ar',n:'Arábia Saudita',q:'ar'},
-  ae:{h:'ar',g:'AE',c:'AE:ar',n:'Emirados Árabes',q:'ar'},
-  qa:{h:'ar',g:'QA',c:'QA:ar',n:'Qatar',q:'ar'},
-  eg:{h:'ar',g:'EG',c:'EG:ar',n:'Egito',q:'ar'},
-  ma:{h:'fr',g:'MA',c:'MA:fr',n:'Marrocos',q:'fr'},
-  za:{h:'en',g:'ZA',c:'ZA:en',n:'África do Sul',q:'en'},
-  ng:{h:'en',g:'NG',c:'NG:en',n:'Nigéria',q:'en'},
-  ke:{h:'en',g:'KE',c:'KE:en',n:'Quênia',q:'en'},
-  et:{h:'en',g:'ET',c:'ET:en',n:'Etiópia',q:'en'},
-  gh:{h:'en',g:'GH',c:'GH:en',n:'Gana',q:'en'},
-  tz:{h:'sw',g:'TZ',c:'TZ:sw',n:'Tanzânia',q:'en'},
-  ao:{h:'pt-PT',g:'AO',c:'AO:pt-150',n:'Angola',q:'pt'},
-  mz:{h:'pt-PT',g:'MZ',c:'MZ:pt-150',n:'Moçambique',q:'pt'},
-  en:{h:'en-US',g:'US',c:'US:en',n:'Mundo (inglês)',q:'en'}
-};
-
-  var CONSULTAS={
-  pt:[
-    {q:'seguranca publica cameras vigilancia',l:'Segurança',t:'tec',w:'7d'},
-    {q:'roubo furto veiculos rastreador',l:'Automotivo',t:'aut',w:'14d'},
-    {q:'aplicativo protecao seguranca pessoal',l:'Proteção',t:'pro',w:0},
-    {q:'coleira GPS pet cachorro gato perdido',l:'Pets',t:'pet',w:'30d'},
-    {q:'furto roubo bicicleta trava',l:'Bikes',t:'bike',w:'30d'},
-    {q:'roubo furto moto rastreador antifurto',l:'Motos',t:'moto',w:'14d'},
-  ],
-  en:[
-    {q:'public safety security cameras surveillance',l:'Security',t:'tec',w:'7d'},
-    {q:'car theft vehicle tracker stolen',l:'Vehicles',t:'aut',w:'14d'},
-    {q:'personal safety protection app',l:'Protection',t:'pro',w:0},
-    {q:'pet GPS tracker dog cat lost',l:'Pets',t:'pet',w:'30d'},
-    {q:'bicycle theft bike lock stolen',l:'Bikes',t:'bike',w:'30d'},
-    {q:'motorcycle theft anti-theft tracker',l:'Motorcycles',t:'moto',w:'14d'},
-  ],
-  es:[
-    {q:'seguridad publica camaras vigilancia',l:'Seguridad',t:'tec',w:'7d'},
-    {q:'robo coches vehiculos rastreador',l:'Vehículos',t:'aut',w:'14d'},
-    {q:'app proteccion personal seguridad',l:'Protección',t:'pro',w:0},
-    {q:'collar GPS perro gato perdido',l:'Mascotas',t:'pet',w:'30d'},
-    {q:'robo bicicletas candado',l:'Bicicletas',t:'bike',w:'30d'},
-    {q:'robo motos rastreador antirrobo',l:'Motos',t:'moto',w:'14d'},
-  ],
-  fr:[
-    {q:'securite publique cameras videosurveillance',l:'Sécurité',t:'tec',w:'7d'},
-    {q:'vol voitures vehicules traceur',l:'Véhicules',t:'aut',w:'14d'},
-    {q:'application securite protection personnelle',l:'Protection',t:'pro',w:0},
-    {q:'collier GPS chien chat perdu',l:'Animaux',t:'pet',w:'30d'},
-    {q:'vol velos antivol',l:'Vélos',t:'bike',w:'30d'},
-    {q:'vol motos traceur antivol',l:'Motos',t:'moto',w:'14d'},
-  ],
-  de:[
-    {q:'oeffentliche sicherheit ueberwachungskameras',l:'Sicherheit',t:'tec',w:'7d'},
-    {q:'autodiebstahl kfz ortungsgeraet',l:'Fahrzeuge',t:'aut',w:'14d'},
-    {q:'sicherheitsapp personenschutz',l:'Schutz',t:'pro',w:0},
-    {q:'GPS tracker hund vermisst',l:'Haustiere',t:'pet',w:'30d'},
-    {q:'fahrraddiebstahl schloss',l:'Fahrräder',t:'bike',w:'30d'},
-    {q:'motorraddiebstahl diebstahlschutz',l:'Motorräder',t:'moto',w:'14d'},
-  ],
-  it:[
-    {q:'sicurezza pubblica telecamere videosorveglianza',l:'Sicurezza',t:'tec',w:'7d'},
-    {q:'furti auto veicoli localizzatore',l:'Veicoli',t:'aut',w:'14d'},
-    {q:'app sicurezza protezione personale',l:'Protezione',t:'pro',w:0},
-    {q:'collare GPS cane gatto smarrito',l:'Animali',t:'pet',w:'30d'},
-    {q:'furto biciclette lucchetto',l:'Bici',t:'bike',w:'30d'},
-    {q:'furto moto localizzatore antifurto',l:'Moto',t:'moto',w:'14d'},
-  ],
-  ja:[
-    {q:'防犯カメラ 治安',l:'安全',t:'tec',w:'7d'},
-    {q:'車 盗難 GPS',l:'車両',t:'aut',w:'14d'},
-    {q:'防犯ブザー アプリ 安全',l:'保護',t:'pro',w:0},
-    {q:'犬 猫 迷子 GPS',l:'ペット',t:'pet',w:'30d'},
-    {q:'自転車 盗難 鍵',l:'自転車',t:'bike',w:'30d'},
-    {q:'バイク 盗難 防盗',l:'バイク',t:'moto',w:'14d'},
-  ],
-  zh:[
-    {q:'公共安全 监控摄像',l:'安全',t:'tec',w:'7d'},
-    {q:'汽车 盗窃 追踪',l:'汽车',t:'aut',w:'14d'},
-    {q:'个人防护 安全应用',l:'保护',t:'pro',w:0},
-    {q:'宠物 GPS 走失',l:'宠物',t:'pet',w:'30d'},
-    {q:'自行车 被盗 车锁',l:'自行车',t:'bike',w:'30d'},
-    {q:'摩托车 盗窃 防盗',l:'摩托车',t:'moto',w:'14d'},
-  ],
-  ru:[
-    {q:'общественная безопасность камеры наблюдения',l:'Безопасность',t:'tec',w:'7d'},
-    {q:'угон автомобилей маячок GPS',l:'Авто',t:'aut',w:'14d'},
-    {q:'приложение личная безопасность',l:'Защита',t:'pro',w:0},
-    {q:'GPS ошейник собака пропала',l:'Питомцы',t:'pet',w:'30d'},
-    {q:'кража велосипедов замок',l:'Велосипеды',t:'bike',w:'30d'},
-    {q:'угон мотоциклов сигнализация',l:'Мото',t:'moto',w:'14d'},
-  ],
-  ar:[
-    {q:'الأمن العام كاميرات المراقبة',l:'الأمن',t:'tec',w:'7d'},
-    {q:'سرقة السيارات جهاز تتبع',l:'سيارات',t:'aut',w:'14d'},
-    {q:'تطبيق الحماية الشخصية',l:'حماية',t:'pro',w:0},
-    {q:'طوق GPS كلب ضائع',l:'حيوانات',t:'pet',w:'30d'},
-    {q:'سرقة الدراجات الهوائية قفل',l:'دراجات',t:'bike',w:'30d'},
-    {q:'سرقة الدراجات النارية',l:'دراجات نارية',t:'moto',w:'14d'},
-  ],
-  ko:[
-    {q:'공안 CCTV 치안',l:'안전',t:'tec',w:'7d'},
-    {q:'차량 절도 트래커',l:'차량',t:'aut',w:'14d'},
-    {q:'안전 앱 여성 보호',l:'보호',t:'pro',w:0},
-    {q:'강아지 실종 GPS',l:'반려동물',t:'pet',w:'30d'},
-    {q:'자전거 도난 잠금장치',l:'자전거',t:'bike',w:'30d'},
-    {q:'오토바이 도난',l:'오토바이',t:'moto',w:'14d'},
-  ],
-  0:[]
-};
-  var PROXY_RAW='https://api.allorigins.win/raw?url=';
-  var PROXY_JSON='https://api.rss2json.com/v1/api.json?rss_url=';
-  var LANG_PAIS={'pt-BR':'br','en-US':'us','es':'es','fr':'fr','de':'de','it':'it','ja':'jp','zh':'cn','ru':'ru','ar':'sa','ko':'kr'};
-
-  function bandeira(cc){
-    try { return String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(function(ch){ return 127397+ch.charCodeAt(0); })); }
-    catch(e){ return ''; }
-  }
-  function paisAtual(){
-    try { var s=localStorage.getItem('psg_feed_pais'); if (s && EDICOES[s]) return s; } catch(e){}
-    return 'br';
-  }
-  function feedUrl(f,ed){
-    var q=encodeURIComponent(f.q+(f.w?' when:'+f.w:''));
-    return 'https://news.google.com/rss/search?q='+q+'&hl='+ed.h+'&gl='+ed.g+'&ceid='+ed.c;
-  }
-  function fetchAllOrigins(f,ed){
-    return fetch(PROXY_RAW+encodeURIComponent(feedUrl(f,ed))+'&_t='+encodeURIComponent(new Date().toISOString().slice(0,13)))
-      .then(function(r){ return r.text(); }).then(function(xml){ return parseXml(xml,f); });
-  }
-  function fetchRss2Json(f,ed){
-    return fetch(PROXY_JSON+encodeURIComponent(feedUrl(f,ed))).then(function(r){ return r.json(); }).then(function(j){
-      if (!j || !j.items) return [];
-      return j.items.map(function(it){ return {title:it.title,link:it.link,date:it.pubDate,label:f.l,tag:f.t,source:(j.feed&&j.feed.title)||''}; });
-    });
-  }
-  function parseXml(xml,f){
-    try {
-      var doc=new DOMParser().parseFromString(xml,'text/xml');
-      var items=doc.querySelectorAll('item');
-      var out=[];
-      for (var i=0;i<items.length;i++){
-        var t=items[i].querySelector('title'), l=items[i].querySelector('link'), d=items[i].querySelector('pubDate'), s=items[i].querySelector('source');
-        if (!t) continue;
-        var titulo=t.textContent, fonte=s?s.textContent:'';
-        if (!fonte && titulo.lastIndexOf(' - ') > 10){ fonte=titulo.slice(titulo.lastIndexOf(' - ')+3); titulo=titulo.slice(0,titulo.lastIndexOf(' - ')); }
-        out.push({title:titulo, link:l?l.textContent:'#', date:d?d.textContent:'', label:f.l, tag:f.t, source:fonte});
-      }
-      return out;
-    } catch(e){ return []; }
-  }
-  function fmtData(iso,loc){
-    try { var d=new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(loc,{day:'2-digit',month:'short'}); } catch(e){ return ''; }
-  }
-  function esc(s){
-    return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
-  }
-  function atualizarCabecalho(cc,ed){
-    var t=document.getElementById('feed-titulo');
-    if (t) t.textContent = (cc==='br') ? 'Últimas do Brasil e do Mundo' : ('Últimas notícias — '+bandeira(cc)+' '+ed.n);
-    var b=document.getElementById('feed-pais');
-    if (b) b.textContent = bandeira(cc)+' '+ed.n;
-  }
-  function carregarGrid(gridId,limite,cc,ed){
-    var grid=document.getElementById(gridId);
-    if (!grid) return Promise.resolve();
-    var fl=CONSULTAS[ed.q]||CONSULTAS.en;
-    var jobs=fl.map(function(f){
-      return fetchAllOrigins(f,ed).catch(function(){ return fetchRss2Json(f,ed); }).catch(function(){ return []; });
-    });
-    return Promise.all(jobs).then(function(res){
-      var todos=[], vistos={};
-      res.forEach(function(lista){ lista.forEach(function(n){
-        var k=n.title.toLowerCase().slice(0,80);
-        if (!vistos[k]){ vistos[k]=true; todos.push(n); }
-      });});
-      todos.sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
-      if (!todos.length){
-        grid.innerHTML='<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:.85rem;padding:1rem;">Não foi possível carregar as notícias agora. Volte em instantes.</p>';
-        return;
-      }
-      grid.innerHTML=todos.slice(0,limite).map(function(n){
-        return '<a class="feed-item" href="'+esc(n.link)+'" target="_blank" rel="noopener noreferrer">'+
-          '<div class="fi-top"><span class="news-tag '+esc(n.tag)+'">'+esc(n.label)+'</span>'+
-          '<span class="fi-date">'+fmtData(n.date,ed.h)+'</span></div>'+
-          '<h3>'+esc(n.title)+'</h3>'+
-          (n.source?'<span class="fi-src">'+esc(n.source)+'</span>':'')+
-          '<span class="fi-arrow">Ler na fonte →</span></a>';
-      }).join('');
-    });
-  }
-  function marcarFlag(cc){
-    document.querySelectorAll('.flag-item.selecionada').forEach(function(x){ x.classList.remove('selecionada'); });
-    var alvo=document.querySelector('.flag-item[data-pais="'+cc+'"]');
-    if (alvo) alvo.classList.add('selecionada');
-  }
-  function carregar(){
-    var cc=paisAtual(), ed=EDICOES[cc];
-    atualizarCabecalho(cc,ed);
-    marcarFlag(cc);
-    Promise.all([
-      carregarGrid('feed-grid-noticias',12,cc,ed),
-      carregarGrid('feed-grid-index',3,cc,ed)
-    ]).catch(function(){});
-  }
-  function definir(cc){
-    try { localStorage.setItem('psg_feed_pais',cc); } catch(e){}
-    carregar();
-  }
-  document.addEventListener('click',function(e){
-    if (!e.target || !e.target.closest) return;
-    var fi=e.target.closest('.flags-column .flag-item');
-    if (fi){ var cc=fi.getAttribute('data-pais'); if (cc && EDICOES[cc]){ definir(cc); } return; }
-    var lf=e.target.closest('.mobile-lang-bar .mlb-flag');
-    if (lf){ var cc2=LANG_PAIS[lf.getAttribute('data-lang')]; if (cc2 && EDICOES[cc2]){ definir(cc2); } }
-  });
-  function iniciar(){ carregar(); }
-  if (document.readyState!=='loading'){ iniciar(); } else { document.addEventListener('DOMContentLoaded',iniciar); }
-})();
-</script>
+<script src="noticias.js?v=correcoes-reais-2026-12-16"></script>
 </body>
 </html>

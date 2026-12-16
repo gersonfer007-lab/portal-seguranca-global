@@ -266,7 +266,7 @@ function emailValido(email) {
 
 module.exports = function montarPaywall(app) {
   const store = criarStore();
-  const paywallAtivo = !!MP_TOKEN;
+  const paywallAtivo = false;
   const cookieSeguro = /^https:/i.test(APP_ORIGIN);
 
   console.log('');
@@ -398,12 +398,12 @@ module.exports = function montarPaywall(app) {
         fullAddress: String((endereco && endereco.fullAddress) || '').slice(0, 400)
       };
 
+      if (!paywallAtivo) return res.json({ acesso: 'gratis', dados: await generateContexto(lat, lng, address) });
       const u = await usuarioAtual(req);
       if (!u) return res.status(401).json({ error: 'Crie sua conta grátis ou entre para fazer a consulta.', precisaLogin: true });
       const dados = await generateContexto(lat, lng, address);
       const d = await direitoConsulta(u);
 
-      if (d.acesso === 'gratis') { return res.json({ acesso: 'gratis', dados }); }
       if (d.acesso === 'assinante') {
         await store.registrarUso(u.id, 'assinatura');
         return res.json({ acesso: 'assinante', plano: d.plano, dados });

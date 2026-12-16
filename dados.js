@@ -31,6 +31,7 @@ const FONTE = {
 
 // Espelhos: os dois primeiros respondem quando os oficiais estao saturados.
 const ENDPOINTS = [
+  'https://overpass.openstreetmap.fr/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -128,9 +129,7 @@ async function tentarOverpass(lat, lng) {
   return { ok: false, falhas: falhas };
 }
 
-// Overpass e API oficial do OSM correm em paralelo: a Overpass e menor e
-// mais rapida quando esta livre; a API oficial responde quando os
-// espelhos da Overpass saturam (o que acontece com frequencia).
+// Overpass e API oficial do OSM correm em paralelo: a primeira fonte válida é usada.
 async function coletarElementos(lat, lng) {
   const tarefas = [tentarOverpass(lat, lng), coletarPorBBox(lat, lng, [])];
   const falhas = [];

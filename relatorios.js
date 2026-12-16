@@ -29,8 +29,10 @@ function getPool() {
         cidade TEXT,
         estado TEXT,
         pais TEXT,
+        indice INTEGER,
         criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+      ALTER TABLE psg_report_verifications ADD COLUMN IF NOT EXISTS indice INTEGER;
       CREATE INDEX IF NOT EXISTS psg_report_verifications_created ON psg_report_verifications (criado_em DESC);
     `).catch(function (e) {
       console.error('[RELATORIOS] erro ao preparar Postgres:', e.message);
@@ -85,41 +87,43 @@ function clean(v, max) { return String(v || '').replace(/[\u0000-\u001f\u007f]/g
 function createProtocol() { return 'PSG-' + new Date().getFullYear() + '-' + crypto.randomBytes(6).toString('hex').toUpperCase(); }
 
 module.exports = function (app) {
-  // Emite protocolo exclusivamente no servidor e vinculado a sessao ativa.
+  // A consulta e o PDF são gratuitos; o protocolo não exige cadastro.
   app.post('/api/relatorios', async function (req, res) {
     try {
-      if (!await validSession(req)) return res.status(401).json({ error: 'Entre na sua conta para registrar o relatorio.' });
       const b = req.body || {};
       const endereco = clean(b.endereco, 400);
+      if (endereco.length < 3) return res.status(400).json({ error: 'Faça uma consulta antes de gerar o PDF.' });
+      if (b.indice != null && (!Number.isInteger(b.indice) || b.indice < 0 || b.indice > 100)) return res.status(400).json({ error: 'Índice inválido.' });
       const reg = {
         emissao: new Date().toISOString(),
         endereco: endereco,
+        indice: b.indice == null ? null : b.indice,
         cidade: clean(b.cidade, 120),
         estado: clean(b.estado, 120),
         pais: clean(b.pais, 80)
       };
       let protocolo = createProtocol();
-      const db = loadLocal();
-      db[protocolo] = reg;
-      saveLocal(db);
       if (DATABASE_URL) {
         try {
           await getPool();
           await pool.query(
-            'INSERT INTO psg_report_verifications (protocolo, emissao, endereco, cidade, estado, pais) VALUES ($1,$2,$3,$4,$5,$6)',
-            [protocolo, reg.emissao, reg.endereco, reg.cidade, reg.estado, reg.pais]
+            'INSERT INTO psg_report_verifications (protocolo, emissao, endereco, cidade, estado, pais, indice) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+            [protocolo, reg.emissao, reg.endereco, reg.cidade, reg.estado, reg.pais, reg.indice]
           );
         } catch (e) {
           // Sem o registro no banco o QR cairia em "protocolo invalido".
           // Melhor recusar a emissao do que entregar PDF sem verificacao.
           console.error('[RELATORIOS] Postgres falhou ao gravar protocolo:', e.message);
-          try { const d = loadLocal(); delete d[protocolo]; saveLocal(d); } catch (e2) {}
           return res.status(503).json({ error: 'Nao foi possivel registrar o protocolo agora. Tente novamente em instantes.' });
         }
       } else if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ error: 'Verificacao temporariamente indisponivel: banco persistente nao configurado.' });
+      } else {
+        const db = loadLocal();
+        db[protocolo] = reg;
+        saveLocal(db);
       }
-      return res.json({ ok: true, protocolo: protocolo, url: '/verificar/' + protocolo });
+      return res.json({ ok: true, protocolo: protocolo, emissao: reg.emissao, url: '/verificar/' + protocolo });
     } catch (e) {
       console.error('[RELATORIOS] erro ao registrar:', e.message);
       return res.status(503).json({ error: 'Nao foi possivel registrar o protocolo agora.' });
@@ -138,7 +142,7 @@ module.exports = function (app) {
       if (DATABASE_URL) {
         await getPool();
         const r = await pool.query(
-          'SELECT emissao, endereco, cidade, estado, pais FROM psg_report_verifications WHERE protocolo = $1', [proto]
+          'SELECT emissao, endereco, cidade, estado, pais, indice FROM psg_report_verifications WHERE protocolo = $1', [proto]
         );
         if (r.rows[0]) reg = r.rows[0];
       } else if (process.env.NODE_ENV !== 'production') {
@@ -152,7 +156,8 @@ module.exports = function (app) {
         endereco: reg.endereco,
         cidade: reg.cidade,
         estado: reg.estado,
-        pais: reg.pais
+        pais: reg.pais,
+        indice: reg.indice
       });
     } catch (e) {
       console.error('[RELATORIOS] erro ao consultar:', e.message);

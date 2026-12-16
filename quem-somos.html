@@ -89,8 +89,8 @@ a { color: var(--accent); }
 
   <div class="card">
     <h2>&#127919; Nossa Missão</h2>
-    <p>Oferecer, de forma <strong>gratuita e acessível</strong>, uma estimativa de segurança para qualquer endereço do mundo, combinando dados públicos de criminalidade, infraestrutura urbana, iluminação, comércio e movimentação em um índice fácil de entender: o <strong>Safety Score</strong>.</p>
-    <p>Acreditamos que informação de qualidade é a primeira linha de defesa de qualquer pessoa.</p>
+    <p>Oferecer, de forma <strong>gratuita e acessível</strong>, uma consulta de contexto urbano para endereços, combinando dados públicos de infraestrutura, serviços, comércio e equipamentos mapeados em um índice informativo de 0 a 100.</p>
+    <p>O índice não mede criminalidade, não é uma promessa de segurança e não substitui fontes oficiais ou avaliação profissional.</p>
   </div>
 
   <div class="values">
@@ -117,13 +117,13 @@ a { color: var(--accent); }
   </div>
 
   <div class="card" style="margin-top:1.4rem;">
-    <h2>&#128220; Nossas Fontes de Dados</h2>
-    <p>O Safety Score é calculado a partir de <strong>fontes públicas e modelos estatísticos</strong>, incluindo:</p>
-    <p>&bull; Estatísticas oficiais de criminalidade divulgadas por órgãos públicos;<br>
-       &bull; Dados de infraestrutura urbana (iluminação, vias, comércio);<br>
-       &bull; Informações de movimentação e ocupação do solo;<br>
-       &bull; Geocodificação de endereços via serviços públicos de mapas.</p>
-    <p><strong>Importante:</strong> o resultado é uma <strong>estimativa estatística</strong>, atualizada regularmente. Ele não representa ocorrências em tempo real e não substitui a avaliação profissional de segurança, visitas ao local ou orientação das autoridades.</p>
+    <h2>📰 Nossas Fontes de Dados</h2>
+    <p>O índice de contexto urbano é calculado a partir de <strong>dados colaborativos públicos do OpenStreetMap</strong>, incluindo:</p>
+    <p>&bull; Escolas, creches e unidades de saúde mapeadas;<br>
+       &bull; Unidades policiais, pontos de transporte e comércios;<br>
+       &bull; Câmeras e outros equipamentos que tenham sido registrados no mapa;<br>
+       &bull; Geocodificação de endereços por Nominatim, Photon e, para CEP, ViaCEP.</p>
+    <p><strong>Importante:</strong> a consulta mostra a cobertura disponível nas fontes no momento do acesso. Ela não usa estatísticas criminais, não representa ocorrências em tempo real e não substitui avaliação profissional ou orientação das autoridades.</p>
   </div>
 
   <div class="card">
@@ -131,27 +131,16 @@ a { color: var(--accent); }
     <p>O Portal opera em conformidade com a <strong>Constituição Federal (art. 5º, XXXIII)</strong>, a <strong>Lei de Acesso à Informação (LAI)</strong>, o <strong>Marco Civil da Internet</strong> e a <strong>LGPD</strong>. Nossos Termos de Uso proíbem expressamente o uso do Portal para perseguir, assediar ou vigiar pessoas.</p>
   </div>
 
-  <!-- NEWSLETTER -->
-  <div class="newsletter" id="newsletter">
-    <h2>&#128233; Receba novidades de segurança</h2>
-    <p>Artigos, análises e dicas práticas de proteção. Sem spam, só o que importa.</p>
-    <form class="nl-form" action="https://formsubmit.co/contato@portalsegurancaglobal.com.br" method="POST">
-      <input type="email" name="email" required placeholder="Seu melhor e-mail" aria-label="Seu e-mail">
-      <input type="hidden" name="_subject" value="Novo inscrito na newsletter - Portal Segurança Global">
-      <input type="hidden" name="_captcha" value="false">
-      <input type="hidden" name="_next" value="https://portalsegurancaglobal.com.br/quem-somos.html?inscrito=1">
-      <button type="submit">Inscrever-se</button>
-    </form>
-    <p class="nl-note">Seus dados ficam seguros e você pode sair da lista quando quiser.</p>
-  </div>
+  <!-- A newsletter foi retirada enquanto não há destino de envio confirmado. -->
 
 </main>
 
 <footer class="footer">
   Portal Segurança Global &copy; 2026 &mdash; portalsegurancaglobal.com.br<br>
-  <a href="index.html">Consulta</a> &bull; <a href="noticias.html">Notícias</a> &bull; <a href="caminhada-segura.html">Caminhada Segura</a>
+  <a href="index.html">Consulta</a> &bull; <a href="noticias.html">Notícias</a> &bull; <a href="caminhada-segura.html">Caminhada Segura</a> &bull;
     <a href="quem-somos.html">Quem Somos</a><br>
   Dados baseados em fontes públicas. Não substitui avaliação profissional.
+<nav aria-label="Documentos legais" style="margin-top:12px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;"><a href="privacidade.html">Privacidade / LGPD</a><a href="termos.html">Termos de Uso</a></nav>
 </footer>
 
 </body>
