@@ -1092,7 +1092,7 @@ function psgAposConsulta(resp) {
     if (resp.acesso === 'visitante' || resp.acesso === 'bloqueado') {
       setTimeout(function () { psgAbrirPaywall(resp.acesso, resp.planos); }, 900);
     } else if (resp.acesso === 'cortesia') {
-      psgToast('Sua primeira consulta completa foi gratuita. Para a proxima, escolha uma consulta avulsa ou um plano Pro.');
+      psgToast('Consulta completa gratuita.');
     } else if (resp.acesso === 'avulsa') {
       psgToast('Consulta avulsa utilizada. Obrigado!');
     }
@@ -1108,8 +1108,8 @@ function psgMostrarSeloPaywall() {
   var b = document.createElement('div');
   b.id = 'psg-teaser-banner';
   b.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:14px 0;padding:14px 18px;border:1px solid #f59e0b;border-radius:12px;background:linear-gradient(90deg,rgba(245,158,11,.12),rgba(30,58,138,.18));';
-  b.innerHTML = '<div style="font-size:.9rem;font-weight:600;flex:1;min-width:220px">Resumo gratuito &#8212; o relat&#243;rio completo (&#237;ndice exato, invent&#225;rio do entorno com fonte e data) &#233; exclusivo dos planos.</div>' +
-    '<button type="button" id="psg-banner-btn" style="cursor:pointer;background:linear-gradient(90deg,#f59e0b,#f97316);color:#0a1128;border:0;font-weight:800;padding:10px 20px;border-radius:9px;font-size:.85rem;white-space:nowrap">Ver planos</button>';
+  b.innerHTML = '<div style="font-size:.9rem;font-weight:600;flex:1;min-width:220px">Entre ou crie sua conta gr&#225;tis para acessar o relat&#243;rio completo.</div>' +
+    '<button type="button" id="psg-banner-btn" style="cursor:pointer;background:linear-gradient(90deg,#f59e0b,#f97316);color:#0a1128;border:0;font-weight:800;padding:10px 20px;border-radius:9px;font-size:.85rem;white-space:nowrap">Acesso gratuito</button>';
   alvo.insertBefore(b, alvo.firstChild);
   var btn = document.getElementById('psg-banner-btn');
   if (btn) btn.onclick = function () { psgAbrirPaywall('bloqueado'); };
@@ -1119,19 +1119,7 @@ function psgAbrirPaywall(modo, planos) {
   var ov = document.getElementById('psg-paywall');
   if (!ov) return;
   var msg = document.getElementById('psg-paywall-msg');
-  if (msg) {
-    if (modo === 'bloqueado') {
-      msg.textContent = 'Sua consulta gratuita acabou. Escolha um plano para ver o relat\u00f3rio completo deste endere\u00e7o:';
-    } else {
-      msg.textContent = 'Sua primeira consulta gr\u00e1tis j\u00e1 foi usada. Escolha um plano para ver o relat\u00f3rio completo deste endere\u00e7o:';
-    }
-  }
-  if (planos && planos.length) {
-    for (var i = 0; i < planos.length; i++) {
-      var el = document.getElementById('psg-preco-' + planos[i].id);
-      if (el) el.textContent = planos[i].preco;
-    }
-  }
+  if (msg) msg.textContent = 'Entre ou crie sua conta grátis para consultar sem pagar.';
   ov.style.display = 'flex';
   setTimeout(function () { ov.classList.add('active'); }, 10);
 }
@@ -1222,15 +1210,6 @@ function psgAtualizarConta() {
 (function () {
   try {
     psgAtualizarConta();
-    var qp = new URLSearchParams(window.location.search);
-    var pl = qp.get('assinar');
-    if (pl) {
-      var tenta = function (n) {
-        if (typeof psgAssinar === 'function') { psgAssinar(pl); }
-        else if (n < 40) { setTimeout(function () { tenta(n + 1); }, 150); }
-      };
-      setTimeout(function () { tenta(0); }, 400);
-    }
   } catch (e) {}
 })();
 
@@ -1263,7 +1242,7 @@ function psgAtualizarConta() {
       if (tarefa) await tarefa;
       sessionStorage.removeItem('psg_consulta_pendente');
       if (pendente.makePdf && currentData && !currentData.teaser) await generatePDF();
-      else if (pendente.makePdf && currentData && currentData.teaser) psgToast('Para gerar o relatorio completo, use uma conta com consulta gratis disponivel ou escolha um plano.');
+      else if (pendente.makePdf && currentData && currentData.teaser) psgToast('Para gerar o relatorio completo, entre ou crie sua conta gratuita e tente novamente.');
       history.replaceState(null, '', window.location.pathname);
     }).catch(function () { psgToast('Nao foi possivel retomar a consulta. Tente novamente.'); });
   } catch (e) {}
@@ -1812,7 +1791,7 @@ function renderDashboard(data) {
       var el = document.getElementById(id); if (el) el.textContent = '\u2014';
     });
     var fonteT = document.getElementById('stat-fonte');
-    if (fonteT) fonteT.textContent = 'Resumo gratuito \u2014 o inventario com fonte e data e exclusivo dos planos.';
+    if (fonteT) fonteT.textContent = 'Entre ou crie sua conta gratuita para acessar o inventario com fonte e data.';
     try { if (chartTypes) { chartTypes.destroy(); chartTypes = null; } } catch (e) {}
     psgMostrarSeloPaywall();
     document.getElementById('main-content').scrollIntoView({ behavior: 'smooth' });
@@ -2413,7 +2392,7 @@ async function _doGeneratePDFInner() {
     return;
   }
   if (currentData.teaser) {
-    psgToast('Este endereco esta no resumo gratuito. O relatorio em PDF exige os dados completos: use a consulta gratis da sua conta, a consulta avulsa ou um plano Pro.');
+    psgToast('Para gerar o relatorio em PDF, entre ou crie sua conta gratuita e tente novamente.');
     psgAbrirPaywall('bloqueado');
     return;
   }

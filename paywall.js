@@ -322,7 +322,7 @@ module.exports = function montarPaywall(app) {
         throw e;
       }
       await iniciarSessao(res, u.id);
-      res.json({ ok: true, email, cortesia: 1, aviso: 'Conta criada. Voce tem 1 consulta completa de cortesia.' });
+      res.json({ ok: true, email, cortesia: paywallAtivo ? 1 : null, aviso: paywallAtivo ? 'Conta criada. Voce tem 1 consulta completa de cortesia.' : 'Conta criada. As consultas estao gratuitas.' });
     } catch (e) { console.error('[PAYWALL] registrar:', e.message); res.status(500).json({ error: 'Erro ao criar conta.' }); }
   });
 
@@ -375,7 +375,7 @@ module.exports = function montarPaywall(app) {
   });
 
   app.get('/api/planos', function (req, res) {
-    res.json({ paywallAtivo, planos: listaPlanosPublica(), gateway: paywallAtivo ? 'mercadopago' : null });
+    res.json({ paywallAtivo, planos: paywallAtivo ? listaPlanosPublica() : [], gateway: paywallAtivo ? 'mercadopago' : null });
   });
 
   // ---------------- CONSULTA (o coracao do paywall) ----------------
@@ -488,7 +488,7 @@ module.exports = function montarPaywall(app) {
 
   app.post('/api/assinatura', async function (req, res) {
     try {
-      if (!paywallAtivo) return res.status(503).json({ error: 'Pagamentos ainda nao configurados neste servidor.' });
+      if (!paywallAtivo) return res.status(503).json({ error: 'O portal esta gratuito. Nao e necessario efetuar pagamento.' });
       const u = await usuarioAtual(req);
       if (!u) return res.status(401).json({ error: 'Entre com sua conta para assinar.', precisaLogin: true });
       const planoId = String((req.body && req.body.plano) || '');

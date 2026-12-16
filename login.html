@@ -69,7 +69,7 @@ button.enviar:disabled{opacity:.6;cursor:wait}
     <label for="senha-c2">Confirmar senha</label>
     <input type="password" id="senha-c2" required minlength="8" autocomplete="new-password" placeholder="Repita a senha">
     <button type="submit" class="enviar" id="btn-criar">Criar conta grátis</button>
-    <p style="margin-top:10px;font-size:.7rem;color:var(--muted);text-align:center">Conta nova ganha <b style="color:#f59e0b">1 consulta completa de cortesia</b>.</p>
+    <p style="margin-top:10px;font-size:.7rem;color:var(--muted);text-align:center">As consultas estão <b style="color:#f59e0b">gratuitas</b>.</p>
     <div class="troca"><a href="#" data-auth-tab="entrar">Já tem conta? Entrar</a></div>
   </form>
 
@@ -82,19 +82,9 @@ button.enviar:disabled{opacity:.6;cursor:wait}
 
 <script>
 var qp = new URLSearchParams(window.location.search);
-var plano = qp.get('plano');
 var intent = qp.get('intent');
-var NOMES = { avulsa: 'Consulta Avulsa (R$ 4,90)', pro_mensal: 'Pro Mensal (R$ 19,90/mês)', pro_anual: 'Pro Anual (R$ 149,90/ano)' };
 if (intent === 'consulta') {
-  document.getElementById('subtitulo').textContent = 'Crie sua conta grátis ou entre para fazer a consulta. Sua primeira consulta é grátis.';
-  mostrarAba('criar');
-  setTimeout(function () { document.getElementById('email-c').focus(); }, 60);
-}
-if (plano && NOMES[plano]) {
-  var ip = document.getElementById('info-plano');
-  ip.style.display = 'block';
-  ip.textContent = 'Plano escolhido: ' + NOMES[plano] + ' — crie sua conta grátis para continuar';
-  // Veio do paywall: abre direto em "Criar conta" e foca no e-mail
+  document.getElementById('subtitulo').textContent = 'Crie sua conta grátis ou entre para fazer consultas gratuitas.';
   mostrarAba('criar');
   setTimeout(function () { document.getElementById('email-c').focus(); }, 60);
 }
@@ -177,7 +167,7 @@ async function criar(ev) {
 }
 function finalizar() {
   if (intent === 'consulta') { window.location.href = '/?retomar=consulta'; return; }
-  window.location.href = plano ? '/?assinar=' + encodeURIComponent(plano) : '/';
+  window.location.href = '/';
 }
 // Ja logado? Vai direto
 fetch('/api/auth/eu', { credentials: 'same-origin' })
