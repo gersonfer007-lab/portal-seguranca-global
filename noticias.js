@@ -8,6 +8,7 @@
     gb: { q: 'public safety when:7d', hl: 'en-GB', gl: 'GB', ceid: 'GB:en' }
   };
   var controller;
+  var initialHash = window.location.hash;
   function load(code) {
     if (controller) controller.abort();
     controller = new AbortController();
@@ -30,7 +31,14 @@
     }).catch(function (error) {
       status.textContent = error.name === 'AbortError' ? 'A fonte de notícias demorou demais. Tente novamente.' : (error.message || 'Não foi possível carregar as notícias. Tente novamente.');
       var retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Tentar novamente'; retry.onclick = function () { load(code); }; status.appendChild(document.createElement('br')); status.appendChild(retry);
-    }).finally(function () { clearTimeout(timer); });
+    }).finally(function () {
+      clearTimeout(timer);
+      if (initialHash && window.location.hash === initialHash) {
+        var target = document.getElementById(initialHash.slice(1));
+        if (target && target.classList.contains('guide')) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+      initialHash = '';
+    });
   }
   document.querySelectorAll('[data-edition]').forEach(function (button) {
     button.addEventListener('click', function () {

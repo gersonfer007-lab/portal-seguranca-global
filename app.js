@@ -329,6 +329,7 @@ function keepBackendAwake() {
 // STATE
 // ============================================================
 let map, markersLayer;
+let mapselMap = null, mapselMarker = null, mapselChoice = null, mapselReverseSeq = 0;
 let markersVisible = false;
 let currentData = null;
 let chartTypes = null, chartMonthly = null;
